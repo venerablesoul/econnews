@@ -250,7 +250,6 @@ body.fmoving *{cursor:move!important}body.fsizing *{cursor:nwse-resize!important
 .slot-empty .h{font-size:12px;letter-spacing:.04em}
 .slot-empty .add{background:var(--sel);color:var(--accent);border:1px solid var(--accent-dim);border-radius:8px;padding:7px 14px;font-weight:600}
 .slot-empty .add:hover{background:rgba(110,168,255,.22)}
-.slot-empty .hint{font-size:11px;max-width:260px}
 .slot-empty .reset{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:11px}
 .gutter{position:absolute;z-index:20;touch-action:none;border-radius:3px}
 .gutter.v{width:10px;margin-left:-5px;cursor:col-resize}
@@ -517,7 +516,6 @@ nav.tabs{display:none}
 .sat-note{max-width:900px;line-height:1.45}
 .zctl{position:absolute;top:6px;right:6px;z-index:2;display:flex;flex-direction:column;gap:3px;padding:3px;border-radius:9px;background:rgba(14,17,22,.86);border:1px solid var(--line2);cursor:default}
 .zctl .chipbtn.zb{min-width:26px;height:24px;padding:0 6px;font-weight:600;line-height:1}
-.zhint{font-weight:500;color:var(--muted)}
 .sp-wrap{cursor:default}
 .fbar{display:flex;gap:2px;padding:0 10px 6px;overflow-x:auto;scrollbar-width:none}
 .fbar::-webkit-scrollbar{display:none}
@@ -537,21 +535,21 @@ nav.tabs{display:none}
     <div class="logo">ECON</div>
     <form class="cmd" id="cmdf" autocomplete="off">
       <span>&gt;</span>
-      <input id="cmd" data-i18n-ph="cmd_ph" placeholder="command: WEI, FX, CRYPTO, N, ECO, TRD, GOLD, BTC, HELP…" spellcheck="false" autocapitalize="characters" enterkeyhint="go">
+      <input id="cmd" data-i18n-ph="cmd_ph" placeholder="command" spellcheck="false" autocapitalize="characters" enterkeyhint="go">
       <button class="go" type="submit">GO</button>
     </form>
-    <div class="lay" id="lay" data-i18n-title="lay_t" title="Layout: how many panels on screen"><button data-l="1" class="on">▦ 5</button><button data-l="4">▦ 4</button><button data-l="6">▦ 6</button><button data-act="close" class="act" data-i18n-title="close_all_t" title="Close all panels">✕</button><button data-act="reset" class="act" data-i18n-title="lay_reset_t" title="Default layout and sizes">⟲</button></div>
+    <div class="lay" id="lay"><button data-l="1" class="on">▦ 5</button><button data-l="4">▦ 4</button><button data-l="6">▦ 6</button><button data-act="close" class="act">✕</button><button data-act="reset" class="act">⟲</button></div>
     <div class="clocks" id="clocks"></div>
     <div class="status">
-      <span class="pill" id="st-data" data-i18n-title="st_data_t" title="Source of world market data">FREE</span>
-      <span class="pill hide-s" id="st-crypto" data-i18n-title="st_crypto_t" title="Crypto: live exchange stream">CRYPTO …</span>
-      <button class="icon-btn" id="b-install" data-i18n="install" data-i18n-title="install_t" title="Install as an app" hidden>⤓ INSTALL</button>
-      <span class="lang-wrap"><button class="icon-btn" id="b-lang" data-i18n-title="lang_btn_t" title="Interface language" aria-haspopup="menu" aria-expanded="false">EN ▾</button>
+      <span class="pill" id="st-data">FREE</span>
+      <span class="pill hide-s" id="st-crypto">CRYPTO …</span>
+      <button class="icon-btn" id="b-install" data-i18n="install" hidden>⤓ INSTALL</button>
+      <span class="lang-wrap"><button class="icon-btn" id="b-lang" aria-haspopup="menu" aria-expanded="false">EN ▾</button>
         <span class="lang-menu" id="lang-menu" role="menu" hidden></span></span>
-      <button class="icon-btn" id="b-set" data-i18n-title="settings_t" title="Settings">⚙</button>
+      <button class="icon-btn" id="b-set">⚙</button>
     </div>
   </div>
-  <nav class="fbar" id="fbar" data-i18n-title="fbar_t" title="Quick functions (Alt+1…9)"></nav>
+  <nav class="fbar" id="fbar"></nav>
   <div class="tape"><div class="tape-inner" id="tape"></div></div>
 </header>
 
@@ -562,7 +560,7 @@ nav.tabs{display:none}
   </section>
 
   <section class="panel" id="p-chart">
-    <div class="ph"><span class="code">GP</span><span id="chart-title" data-i18n="p_chart">CHART</span><span class="sub" id="chart-sub">TradingView</span><button class="mode" id="chart-mode" data-i18n-title="chart_mode_t" title="Switch the chart source">⇄</button></div>
+    <div class="ph"><span class="code">GP</span><span id="chart-title" data-i18n="p_chart">CHART</span><span class="sub" id="chart-sub">TradingView</span><button class="mode" id="chart-mode">⇄</button></div>
     <div class="chart-tabs" id="chart-tabs"></div>
     <div id="tv"></div>
   </section>
@@ -588,19 +586,19 @@ nav.tabs{display:none}
   </section>
 
   <section class="panel" id="p-eco">
-    <div class="ph"><span class="code">ECO</span><span data-i18n="p_eco">CALENDAR · MSK</span><button class="mode swap" data-to="p-trd" data-i18n="swap_trd" data-i18n-title="swap_trd_t" title="Show politicians' and insiders' trades">⇄ TRADES</button></div>
+    <div class="ph"><span class="code">ECO</span><span data-i18n="p_eco">CALENDAR · MSK</span><button class="mode swap" data-to="p-trd" data-i18n="swap_trd">⇄ TRADES</button></div>
     <div class="ptabs" id="eco-tabs"><button data-t="macro" data-i18n="eco_macro" class="on">MACRO</button><button data-t="earn" data-i18n="eco_earn">EARNINGS</button><span class="sp"></span></div>
     <div class="eco-next" id="eco-next">—</div>
     <div class="pb"><table class="eco" id="eco"></table><div id="earn" style="display:none"></div></div>
   </section>
 
   <section class="panel" id="p-trd">
-    <div class="ph"><span class="code">TRD</span><span data-i18n="p_trd">TRADES</span><span class="sub" id="trd-upd"></span><button class="mode swap" data-to="p-eco" data-i18n-title="swap_eco_t" title="Show the calendar">⇄ ECO</button></div>
+    <div class="ph"><span class="code">TRD</span><span data-i18n="p_trd">TRADES</span><span class="sub" id="trd-upd"></span><button class="mode swap" data-to="p-eco">⇄ ECO</button></div>
     <div class="ntools" id="ttools">
       <button class="chip on" data-k="congress" data-i18n="trd_cong">🏛 POLITICIANS</button>
       <button class="chip" data-k="insiders" data-i18n="trd_ins">💼 INSIDERS</button>
       <span class="sep"></span>
-      <button class="chip" data-buy="1" data-i18n="trd_buys" data-i18n-title="trd_buys_t" title="Buys only">BUYS</button>
+      <button class="chip" data-buy="1" data-i18n="trd_buys">BUYS</button>
       <input id="tq" data-i18n-ph="trd_ph" placeholder="ticker or name…" type="search">
     </div>
     <div class="pb"><table class="trd" id="trd"></table><div class="note" id="trd-note"></div></div>
@@ -613,7 +611,7 @@ nav.tabs{display:none}
       <button data-t="ANR">ANR</button><button data-t="CN">CN</button><button data-t="HDS">HDS</button><button data-t="DVD">DVD</button>
       <button data-t="OMON">OMON</button><button data-t="RV">RV</button><button data-t="CF">CF</button><button data-t="GE">GE</button><button data-t="CACS">CACS</button><button data-t="CRPR">CRPR</button><span class="sp"></span>
     </div>
-    <div class="pb" id="des-body"><div class="empty" data-i18n-html="des_empty">Type a ticker and a function: <b>AAPL DES</b>, <b>NVDA FA</b>, <b>TSLA ERN</b>, <b>MSFT ANR</b>, <b>AMZN CN</b>. Moscow Exchange works too: <b>SBER DES</b>.</div></div>
+    <div class="pb" id="des-body"></div>
   </section>
 
   <section class="panel" id="p-hp">
@@ -623,7 +621,7 @@ nav.tabs{display:none}
       <button data-r="1d">1D</button><button data-r="5d">5D</button><button data-r="1m">1M</button><button data-r="3m">3M</button><button data-r="6m">6M</button><button data-r="ytd">YTD</button>
       <button data-r="1y" class="on">1Y</button><button data-r="2y">2Y</button><button data-r="5y">5Y</button>
     </div>
-    <div class="pb" id="hp-body" style="display:flex;flex-direction:column"><div class="empty" data-i18n-html="hp_empty">Price history: <b>HP AAPL</b>, <b>HP BTC 5Y</b>, <b>HP SBER</b>. Several on one chart: <b>COMP AAPL MSFT NVDA</b>.</div></div>
+    <div class="pb" id="hp-body" style="display:flex;flex-direction:column"></div>
   </section>
 
   <section class="panel" id="p-eqs">
@@ -652,7 +650,7 @@ nav.tabs{display:none}
   <section class="panel" id="p-tech">
     <div class="ph"><span class="code" id="tech-code">TECH</span><span class="ttl" id="tech-title" data-i18n="p_tech">TECHNICAL ANALYSIS</span><span class="sub" id="tech-sub"></span></div>
     <div class="ptabs" id="tech-tabs"><button data-t="TECH" class="on" data-i18n="tech_tab">TECH · CHART</button><button data-t="VAP" data-i18n="vap_tab">VAP · VOLUME AT PRICE</button><button data-t="TSM" data-i18n="tsm_tab">TSM · TRADE SUMMARY</button><button data-t="QR" data-i18n="qr_tab">QR · TIME &amp; SALES</button><button data-t="TRA" data-i18n="tra_tab">TRA · TOTAL RETURN</button><button data-t="TRAY" data-i18n="tray_tab">TRAY · RETURNS TABLE</button><span class="sp"></span></div>
-    <div class="pb" id="tech-body" style="display:flex;flex-direction:column"><div class="empty" data-i18n-html="tech_empty">Technical analysis: <b>TECH AAPL</b>, <b>BTC GPO</b>, <b>GOLD TA</b>.</div></div>
+    <div class="pb" id="tech-body" style="display:flex;flex-direction:column"></div>
   </section>
 
   <section class="panel" id="p-mon">
@@ -693,7 +691,7 @@ nav.tabs{display:none}
   <button data-p="p-news" data-i18n="nav_news">NEWS</button>
   <button data-p="p-eco" data-i18n="nav_eco">CALENDAR</button>
   <button data-p="p-trd" data-i18n="nav_trd">TRADES</button>
-  <button class="more" id="b-more" data-i18n-title="nav_more_t" title="All functions">☰</button>
+  <button class="more" id="b-more">☰</button>
 </nav>
 
 <div class="overlay" id="ov-fn">
@@ -727,7 +725,6 @@ nav.tabs{display:none}
       <div class="field"><input id="k-pass" type="password" data-i18n-ph="pass_ph" placeholder="owner password" autocomplete="current-password" spellcheck="false"><button class="btn solid" id="k-login" data-i18n="login">Log in</button></div>
       <div class="field"><button class="btn" id="k-logout" data-i18n="logout">Log out</button></div>
       <div class="msg" id="k-msg"></div>
-      <p style="margin-top:12px"><span data-i18n-html="set_install"></span><span id="inst-hint"></span></p>
       <p style="margin-top:12px" data-i18n-html="set_crypto"></p>
     </div>
   </div>
@@ -1106,7 +1103,7 @@ function apiLoop(){
   }).catch(function(e){
     if (gen !== apiGen) return;
     apiFails++; apiErr = true;
-    $('st-data').title = TX('srv_unavail') + e.message + '\n' + TX('srv_hint');
+    $('st-data').title = TX('srv_unavail') + e.message;
     next = Math.min(30, 3 * Math.pow(2, apiFails - 1));
     pickApi();
   }).then(function(){
@@ -1154,7 +1151,7 @@ function renderCrypto(){
     var q = C[c[0]] || {}; var tr = el('tr', 'row'); tr.dataset.sym = c[0];
     var nm = el('td', 'nm', c[0]); nm.appendChild(el('small', null, c[1])); tr.appendChild(nm);
     var r = el('td', 'num flat', q.high ? '' : ''); r.style.fontSize = '11px'; r.dataset.k = 'rng';
-    if (q.high && q.low && q.price) { var pos = (q.price - q.low) / ((q.high - q.low) || 1); r.textContent = '▕' + '━━━━━'.slice(0, Math.max(0, Math.round(pos * 5))) + '●' + '━━━━━'.slice(Math.round(pos * 5)) + '▏'; r.title = TX('c_range_t') }
+    if (q.high && q.low && q.price) { var pos = (q.price - q.low) / ((q.high - q.low) || 1); r.textContent = '▕' + '━━━━━'.slice(0, Math.max(0, Math.round(pos * 5))) + '●' + '━━━━━'.slice(Math.round(pos * 5)) + '▏' }
     tr.appendChild(r);
     var p = el('td', 'num', q.price ? fmt(q.price, cryptoDigits(q.price)) : '—'); p.dataset.k = 'p'; tr.appendChild(p);
     var ch = el('td', 'num ' + cls(q.change), pct(q.change)); ch.dataset.k = 'c'; tr.appendChild(ch);
@@ -1230,7 +1227,7 @@ function loadTV(cb){
   if (document.getElementById('tvjs')) return;
   var s = document.createElement('script'); s.id = 'tvjs'; s.src = 'https://s3.tradingview.com/tv.js';
   s.onload = function(){ tvReady = true; if (tvQueue) tvQueue() };
-  s.onerror = function(){ tvFailed = true; if (chartMode() !== 'own') chartNote(TX('tv_unavail_sw')) };
+  s.onerror = function(){ tvFailed = true; if (chartMode() !== 'own') chartNote(TX('tv_unavail')) };
   document.head.appendChild(s);
 }
 function chartNote(t){ var n = $('chart-msg'); if (n) n.textContent = t || '' }
@@ -1350,7 +1347,7 @@ function renderNews(){
     var meta = el('div', 'meta', (n.sources || []).map(I.source).join(', '));
     (n.tk || []).forEach(function(t){
       var b = el('button', 'tkb' + (n.dir > 0 ? ' up' : n.dir < 0 ? ' down' : ''), (n.dir > 0 ? '▲' : n.dir < 0 ? '▼' : '') + '$' + t.replace('MOEX:', ''));
-      b.title = TX('co_card_t'); b.onclick = function(){ runCommand(t + ' DES') }; meta.appendChild(b);
+      b.onclick = function(){ runCommand(t + ' DES') }; meta.appendChild(b);
     });
     (n.tags || []).forEach(function(t){ var k = I.tagKey(t), b = el('button', null, '#' + I.tag(k)); b.onclick = function(){ setNewsFilter('#' + k) }; meta.appendChild(b) });
     li.appendChild(meta);
@@ -1383,7 +1380,7 @@ function renderEco(){
     var lbl = dayLabel(e.ts);
     if (lbl !== last) { var r = el('tr'); var d = el('td', 'day', lbl); d.colSpan = 3; r.appendChild(d); t.appendChild(r); last = lbl }
     var tr = el('tr', ts < now ? 'past' : '');
-    var imp = el('td', 'imp'); imp.appendChild(el('i', e.impact)); imp.title = TX(e.impact === 'High' ? 'imp_high' : 'imp_med'); tr.appendChild(imp);
+    var imp = el('td', 'imp'); imp.appendChild(el('i', e.impact)); tr.appendChild(imp);
     tr.appendChild(el('td', 't', hm(e.ts)));
     var td = el('td', 'ev'); td.appendChild(document.createTextNode((e.flag || e.country) + ' ' + I.dn(e, 'title')));
     var fp = []; if (e.forecast) fp.push(TX('fcst') + e.forecast); if (e.previous) fp.push(TX('prev') + e.previous);
@@ -1437,9 +1434,9 @@ function renderTrades(){
     var lbl = x.disclosed ? TX('disclosed') + dayLabel(x.disclosed + 'T12:00:00+03:00') : '';
     if (lbl !== last) { var r = el('tr'); var d = el('td', 'day', lbl); d.colSpan = 2; r.appendChild(d); t.appendChild(r); last = lbl }
     var row = el('tr');
-    var td0 = el('td', 't', dmy(x.date)); td0.title = TX('trade_date'); row.appendChild(td0);
+    var td0 = el('td', 't', dmy(x.date)); row.appendChild(td0);
     var td = el('td', 'ev'), ty = TRD_TYPE[x.type] || ['t_trade', 'flat'];
-    var tk = el('span', 'tk', x.ticker); tk.title = TX('open_chart'); tk.onclick = function(){ runSymbol(x.ticker) }; td.appendChild(tk);
+    var tk = el('span', 'tk', x.ticker); tk.onclick = function(){ runSymbol(x.ticker) }; td.appendChild(tk);
     td.appendChild(el('span', ty[1], TX(ty[0])));
     td.appendChild(el('span', 'amt', trdKind === 'congress' ? usdRange(x.amin, x.amax) : usd(x.value)));
     var who = el('div', 'who');
@@ -1579,7 +1576,6 @@ $('k-logout').onclick = function(){
 var deferredPrompt = null;
 var inTelegram = !!window.IN_TG;
 var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(function(){});
 }
@@ -1589,20 +1585,10 @@ window.addEventListener('beforeinstallprompt', function(e){
 });
 window.addEventListener('appinstalled', function(){ $('b-install').hidden = true; deferredPrompt = null });
 $('b-install').onclick = function(){
-  if (!deferredPrompt) return openSettings();
+  if (!deferredPrompt) return;
   deferredPrompt.prompt();
   deferredPrompt.userChoice.then(function(){ deferredPrompt = null; $('b-install').hidden = true });
 };
-function installHint(){
-  if (standalone) return TX('inst_done');
-  if (inTelegram) return TX('inst_tg');
-  if (isIOS) return TX('inst_ios');
-  if (deferredPrompt) return TX('inst_btn');
-  return TX('inst_other');
-}
-var _openSettings = openSettings;
-openSettings = function(){ $('inst-hint').textContent = installHint(); _openSettings() };
-$('b-set').onclick = openSettings;
 
 /* ======================= start ======================= */
 I.apply();

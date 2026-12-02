@@ -162,7 +162,7 @@ export async function checkAlerts(env, now = new Date()) {
     if (!hit) { keep.push(x); continue; }
     const X = L(await getLang(env, x.c));
     const text = x.k === "px"
-      ? X.t("fire_px", esc(x.s), x.op, X.price(x.v), X.price(q.px), X.pct(q.ch)) + X.t("fire_px_note", esc(x.s), x.op, x.v)
+      ? X.t("fire_px", esc(x.s), x.op, X.price(x.v), X.price(q.px), X.pct(q.ch)) + X.t("fire_px_note")
       : X.t("fire_chg", esc(x.s), q.ch > 0, X.pct(q.ch), X.price(q.px)) + X.t("fire_chg_note", X.fmt(x.v, x.v % 1 ? 1 : 0));
     const r = await send(env, x.c, text);
     fired++;

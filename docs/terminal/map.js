@@ -330,7 +330,6 @@ function loadExch(){
     var q = T.Q[e.id]; if (!q) return null;
     var s = [nm2(e.city) + ': ' + fmt(q.value, q.digits) + ' ' + pct(q.change)];
     (e.more || []).forEach(function(id){ var x = T.Q[id]; if (x) s.push(x.name + ': ' + fmt(x.value, x.digits) + ' ' + pct(x.change)) });
-    s.push(TX('gm_click_chart'));
     return {lon: e.lon, lat: e.lat, r: 7, c: diverging(q.change, 2) || '#4b5563', ring: true, t: q.name, s: s, lbl: (q.name || e.id) + ' ' + pct(q.change, 1),
       act: function(){ T.openChart(e.id) }, k: 'exch'};
   }).filter(Boolean);
@@ -884,7 +883,7 @@ function satDetail(w, s, sites, d){
   var zc = el('div', 'zctl sat-z');
   [['−', 1 / 1.4], ['＋', 1.4], ['⟲', 0]].forEach(function(z){ var bt = el('button', 'chipbtn zb', z[0]); bt.type = 'button'; bt.onclick = function(e){ e.stopPropagation(); zoom(z[1], 0.5, 0.5) }; zc.appendChild(bt) });
   if (full.requestFullscreen) {
-    var fs = el('button', 'chipbtn zb', '⛶'); fs.type = 'button'; fs.title = TX('sat_full_t');
+    var fs = el('button', 'chipbtn zb', '⛶'); fs.type = 'button';
     fs.onclick = function(e){ e.stopPropagation(); if (document.fullscreenElement) document.exitFullscreen(); else full.requestFullscreen().catch(function(){}) };
     zc.appendChild(fs);
     full.addEventListener('fullscreenchange', function(){ requestAnimationFrame(apply) });
@@ -950,7 +949,7 @@ function satDetail(w, s, sites, d){
   var mp = el('button', 'chipbtn', TX('sat_onmap')); mp.onclick = function(){ M.on.SHIP.oilst = 1; saveOn(); openMap('SHIP'); flyTo(s.lon, s.lat, 60) }; links.appendChild(mp);
   var cb = el('a', 'chipbtn', 'Copernicus Browser ↗'); cb.href = 'https://browser.dataspace.copernicus.eu/?zoom=13&lat=' + s.lat + '&lng=' + s.lon; cb.target = '_blank'; cb.rel = 'noopener'; links.appendChild(cb);
   info.appendChild(links); w.appendChild(info);
-  var nt = el('div', 'note sat-note'); nt.textContent = TX(then ? 'sat_how' : 'sat_how1'); w.appendChild(nt);
+  if (!then) { var nt = el('div', 'note sat-note'); nt.textContent = TX('sat_how1'); w.appendChild(nt) }
   var sn = el('div', 'note'); sn.textContent = d.src || 'Contains modified Copernicus Sentinel data'; w.appendChild(sn);
   var go = function(){ if (stage.clientWidth) apply(); else requestAnimationFrame(go) };
   b.onload = go; go();
@@ -960,7 +959,7 @@ function satPoints(){
   return satData().then(function(d){
     return (d.sites || []).filter(function(s){ return (s.imgs || []).filter(satOk).length && isFinite(+s.lat) && isFinite(+s.lon) }).map(function(s){
       var last = s.imgs.filter(satOk).slice(-1)[0];
-      return {lon: s.lon, lat: s.lat, r: 5, c: '#8fd3ff', ring: true, t: '🛰 ' + satName(s), k: 'sat', s: [TX('sat_taken', satDate(last.d)), TX('sat_click')],
+      return {lon: s.lon, lat: s.lat, r: 5, c: '#8fd3ff', ring: true, t: '🛰 ' + satName(s), k: 'sat', s: [TX('sat_taken', satDate(last.d))],
         lbl: '🛰 ' + satName(s).split(/[:(,]/)[0].trim(), act: function(){ openSat(s.id) }};
     });
   }).catch(function(){ return [] });
@@ -1059,9 +1058,9 @@ function build(){
   box = $('map-body'); clear(box); box.style.overflow = ''; box.style.flexDirection = '';
   wrap = el('div', 'gm-wrap'); bgc = el('canvas', 'gm-bg'); cv = el('canvas'); wrap.appendChild(bgc); wrap.appendChild(cv);
   var ctl = el('div', 'gm-ctl');
-  [['+', function(){ zoomAt(M.W / 2, M.H / 2, 1.6) }, 'gm_zin'], ['−', function(){ zoomAt(M.W / 2, M.H / 2, 1 / 1.6) }, 'gm_zout'], ['⌂', home, 'gm_home'],
-    ['☰', function(){ M.sideOpen = !M.sideOpen; box.classList.toggle('side-open', M.sideOpen) }, 'gm_layers']].forEach(function(b){
-    var x = el('button', b[0] === '☰' ? 'gm-tbtn' : null, b[0]); x.title = TX(b[2]); x.onclick = function(e){ e.stopPropagation(); b[1]() }; ctl.appendChild(x);
+  [['+', function(){ zoomAt(M.W / 2, M.H / 2, 1.6) }], ['−', function(){ zoomAt(M.W / 2, M.H / 2, 1 / 1.6) }], ['⌂', home],
+    ['☰', function(){ M.sideOpen = !M.sideOpen; box.classList.toggle('side-open', M.sideOpen) }]].forEach(function(b){
+    var x = el('button', b[0] === '☰' ? 'gm-tbtn' : null, b[0]); x.onclick = function(e){ e.stopPropagation(); b[1]() }; ctl.appendChild(x);
   });
   wrap.appendChild(ctl);
   var bm = el('div', 'gm-base');
@@ -1618,7 +1617,7 @@ function pinChoke(c){
 function sideWetr(){
   var mode = el('div', 'gm-chips');
   ['now', 'mean', 'hdd', 'cdd'].forEach(function(k){
-    var b = el('button', 'chipbtn' + (M.wx === k ? ' on' : ''), TX(k === 'now' ? 'gm_wx_c_now' : 'gm_wx_' + k)); b.title = TX('gm_wx_' + k + '_t');
+    var b = el('button', 'chipbtn' + (M.wx === k ? ' on' : ''), TX(k === 'now' ? 'gm_wx_c_now' : 'gm_wx_' + k));
     b.onclick = function(){ M.wx = k; store('map_wx', k); if (M.data.wx && M.data.wx.rows) M.data.wx = prep({pts: M.data.wx.rows.map(wxPoint), rows: M.data.wx.rows}); renderSide(); redraw() };
     mode.appendChild(b);
   });
@@ -1640,7 +1639,7 @@ function sideWetr(){
 function sideEco(){
   var chips = el('div', 'gm-chips');
   ECO_IND.forEach(function(x){
-    var b = el('button', 'chipbtn' + (M.eco === x.k ? ' on' : ''), TX('gm_eco_s_' + x.k)); b.title = ecoName(x.k);
+    var b = el('button', 'chipbtn' + (M.eco === x.k ? ' on' : ''), TX('gm_eco_s_' + x.k));
     b.onclick = function(){ M.eco = x.k; store('map_eco', x.k); eco.vals = {}; loadEco(); renderSide(); redraw() };
     chips.appendChild(b);
   });

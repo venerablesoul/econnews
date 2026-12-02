@@ -394,15 +394,15 @@ function summary(box, h, A){
   var add = function(k, v, cl, title){ var d = el('div'); d.appendChild(el('span', null, k)); var b = el('b', cl || null, v); d.appendChild(b); if (title) d.title = title; blk.appendChild(d) };
   var s50 = A.sma50[n - 1], s200 = A.sma200[n - 1];
   var trend = s50 != null && s200 != null ? (c > s50 && s50 > s200 ? 'up' : c < s50 && s50 < s200 ? 'down' : 'side') : s50 != null ? (c > s50 ? 'up' : 'down') : null;
-  add(TX('ts_trend'), trend ? TX('ts_trend_' + trend) : '—', trend === 'up' ? 'up' : trend === 'down' ? 'down' : 'flat', TX('ts_trend_t'));
+  add(TX('ts_trend'), trend ? TX('ts_trend_' + trend) : '—', trend === 'up' ? 'up' : trend === 'down' ? 'down' : 'flat');
   var cross = null;
   for (var i = n - 1; i > Math.max(0, n - 40); i--) { var a = A.sma50[i], b = A.sma200[i], a0 = A.sma50[i - 1], b0 = A.sma200[i - 1]; if (a != null && b != null && a0 != null && b0 != null && (a - b) * (a0 - b0) < 0) { cross = {i: i, gold: a > b}; break } }
   if (cross) add(TX('ts_cross'), TX(cross.gold ? 'ts_golden' : 'ts_death') + ' · ' + tlabel(h.t[cross.i], false, true), cross.gold ? 'up' : 'down');
   var r = A.rsi[n - 1]; if (r != null) add('RSI 14', fmt(r, 1) + (r >= 70 ? ' · ' + TX('ts_ob') : r <= 30 ? ' · ' + TX('ts_os') : ''), r >= 70 ? 'down' : r <= 30 ? 'up' : null);
   var m = A.macd, mx_ = null; for (var j = n - 1; j > Math.max(0, n - 15); j--) { if (m.line[j] != null && m.sig[j] != null && m.line[j - 1] != null && m.sig[j - 1] != null && (m.line[j] - m.sig[j]) * (m.line[j - 1] - m.sig[j - 1]) < 0) { mx_ = {i: j, up: m.line[j] > m.sig[j]}; break } }
   if (m.line[n - 1] != null) add('MACD', (m.line[n - 1] > m.sig[n - 1] ? TX('ts_macd_up') : TX('ts_macd_dn')) + (mx_ ? ' · ' + TX('ts_cross_on', tlabel(h.t[mx_.i], A.intraday, false)) : ''), m.line[n - 1] > m.sig[n - 1] ? 'up' : 'down');
-  var bu = A.boll.up[n - 1], bl = A.boll.lo[n - 1]; if (bu != null) add('%B', fmt((c - bl) / ((bu - bl) || 1) * 100, 0) + '%', null, TX('ts_pctb_t'));
-  var at = A.atr[n - 1]; if (at != null) add('ATR 14', fmt(at, c >= 100 ? 2 : 4) + ' (' + fmt(at / c * 100, 2) + '%)', null, TX('ts_atr_t'));
+  var bu = A.boll.up[n - 1], bl = A.boll.lo[n - 1]; if (bu != null) add('%B', fmt((c - bl) / ((bu - bl) || 1) * 100, 0) + '%');
+  var at = A.atr[n - 1]; if (at != null) add('ATR 14', fmt(at, c >= 100 ? 2 : 4) + ' (' + fmt(at / c * 100, 2) + '%)');
   if (A.lv.sup.length) add(TX('ts_sup'), A.lv.sup.map(function(s){ return fmt(s.p, c >= 100 ? 2 : 4) }).join(' · '), 'up');
   if (A.lv.res.length) add(TX('ts_res'), A.lv.res.map(function(s){ return fmt(s.p, c >= 100 ? 2 : 4) }).join(' · '), 'down');
   A.tl.forEach(function(t){ var at_ = t.p1 + t.slope * (n - 1 - t.i1); add(TX(t.kind === 'sup' ? 'ts_tl_sup' : 'ts_tl_res'), fmt(at_, c >= 100 ? 2 : 4) + ' (' + pct((c / at_ - 1) * 100, 1) + ')', t.kind === 'sup' ? 'up' : 'down') });
@@ -605,7 +605,7 @@ function drawTray(box){
   var note = el('div', 'loading', TX('loading_d')); box.appendChild(note);
   perf(syms).then(function(rows){
     note.remove();
-    var tb = table([{t: '', l: true}].concat(PERIODS.map(function(p){ return {t: TX('per_' + p), title: /^[235]y$/.test(p) ? TX('per_ann') : ''} })));
+    var tb = table([{t: '', l: true}].concat(PERIODS.map(function(p){ return {t: TX('per_' + p)} })));
     rows.forEach(function(r){
       var tr = el('tr', 'row'); tr.appendChild(td(r.name || r.s, 'l tkc'));
       PERIODS.forEach(function(p){ var v = r.r ? r.r[p] : null; var c_ = td(v == null ? '—' : pct(v, 1), 'num ' + cls(v)); if (v != null) { c_.style.background = F.heat(v / (/^(1d|1w)$/.test(p) ? 1 : /^(mtd|1m|qtd)$/.test(p) ? 3 : 10), 1); c_.style.color = '#fff' } tr.appendChild(c_) });

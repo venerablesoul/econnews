@@ -37,7 +37,7 @@ const qName = (x, X) => (X.ru && x.name_ru) || (!X.ru && mktXl(x.key, X.lang)) |
 // ---------------------------------------------------------------------------
 export async function cmdQuote(env, chat, args) {
   const X = L(chat.lang);
-  if (!args.length) return send(env, chat, X.t("q_usage"));
+  if (!args.length) return send(env, chat, X.t("need_symbol"));
   const q = await getQuotes(env, args);
   const lines = args.map((a) => {
     const p = parseSymbol(a);
@@ -65,7 +65,7 @@ function companyButtons(env, chat, s) {
 
 export async function cmdDes(env, chat, args) {
   const X = L(chat.lang);
-  if (!args[0]) return send(env, chat, X.t("need_symbol", "des"));
+  if (!args[0]) return send(env, chat, X.t("need_symbol"));
   const c = await getCompany(env, args[0], ["des", "co"], X.lang);
   const p = c.profile || {}, q = c.quote || {}, m = c.m || {};
   const co = c.co || {}, tg_ = co.targets || {};
@@ -108,7 +108,7 @@ function faRows(c) {
 
 export async function cmdFa(env, chat, args) {
   const X = L(chat.lang);
-  if (!args[0]) return send(env, chat, X.t("need_symbol", "fa"));
+  if (!args[0]) return send(env, chat, X.t("need_symbol"));
   const c = await getCompany(env, args[0], ["fa"], X.lang);
   const p = c.profile || {};
   const f = faRows(c);
@@ -146,7 +146,7 @@ export async function cmdErn(env, chat, args) {
 
 export async function cmdAnr(env, chat, args) {
   const X = L(chat.lang);
-  if (!args[0]) return send(env, chat, X.t("need_symbol", "anr"));
+  if (!args[0]) return send(env, chat, X.t("need_symbol"));
   const c = await getCompany(env, args[0], ["anr", "co"], X.lang);
   const r = rec(c.anr, X);
   const extra = anrExtra(c.co, X);
@@ -168,7 +168,7 @@ export async function cmdAnr(env, chat, args) {
 
 export async function cmdCn(env, chat, args) {
   const X = L(chat.lang);
-  if (!args[0]) return send(env, chat, X.t("need_symbol", "cn"));
+  if (!args[0]) return send(env, chat, X.t("need_symbol"));
   const c = await getCompany(env, args[0], ["cn"], X.lang);
   const items = (c.cn || []).slice(0, 8);
   if (!items.length) return send(env, chat, X.t("cn_none", esc(c.s)));
@@ -181,7 +181,7 @@ export async function cmdCn(env, chat, args) {
 
 export async function cmdHds(env, chat, args) {
   const X = L(chat.lang);
-  if (!args[0]) return send(env, chat, X.t("need_symbol", "hds"));
+  if (!args[0]) return send(env, chat, X.t("need_symbol"));
   const c = await getCompany(env, args[0], ["hds", "co"], X.lang);
   const rows = (c.ins || []).slice(0, 8).map((t) => X.t("hds_row", t.code === "P", X.fmt(Math.abs(t.ch), 0),
     t.px ? X.fmt(t.px, 2) : "", t.px ? X.money(Math.abs(t.ch) * t.px) : "") + `\n<i>${esc(t.name)} · ${X.dmy(t.date)}</i>`);
@@ -231,7 +231,7 @@ const fnBtn = (env, chat, s, fn) => kb([[terminalBtn(env, chat, s + " " + fn, L(
 
 export async function cmdEe(env, chat, args) {
   const X = L(chat.lang);
-  if (!args[0]) return send(env, chat, X.t("need_symbol", "ee"));
+  if (!args[0]) return send(env, chat, X.t("need_symbol"));
   const { c, note } = await deepOr(env, chat, args[0], ["co"], (co) => co.est && co.est.length);
   if (note) return send(env, chat, note);
   const co = c.co, per = X.t("ee_periods");
@@ -250,7 +250,7 @@ export async function cmdEe(env, chat, args) {
 
 export async function cmdDvd(env, chat, args) {
   const X = L(chat.lang);
-  if (!args[0]) return send(env, chat, X.t("need_symbol", "dvd"));
+  if (!args[0]) return send(env, chat, X.t("need_symbol"));
   const c = await getCompany(env, args[0], ["dvd"], X.lang);
   if (c.kind === "moex") return send(env, chat, X.t("dvd_moex"));
   const d = (c.co && c.co.div) || {};
@@ -273,7 +273,7 @@ export async function cmdDvd(env, chat, args) {
 
 export async function cmdSi(env, chat, args) {
   const X = L(chat.lang);
-  if (!args[0]) return send(env, chat, X.t("need_symbol", "si"));
+  if (!args[0]) return send(env, chat, X.t("need_symbol"));
   const { c, note } = await deepOr(env, chat, args[0], ["co"], (co) => co.short);
   if (note) return send(env, chat, note);
   const sh = c.co.short, rows = sh.rows || [];
@@ -288,7 +288,7 @@ export async function cmdSi(env, chat, args) {
 
 export async function cmdCf(env, chat, args) {
   const X = L(chat.lang);
-  if (!args[0]) return send(env, chat, X.t("need_symbol", "cf"));
+  if (!args[0]) return send(env, chat, X.t("need_symbol"));
   const c = await getCompany(env, args[0], ["cf"], X.lang);
   if (c.kind === "moex") return send(env, chat, X.t("no_deep", esc(c.s)));
   const list = ((c.co && c.co.filings) || c.cf || []).slice(0, 12);
@@ -301,7 +301,7 @@ export async function cmdCf(env, chat, args) {
 
 export async function cmdMgmt(env, chat, args) {
   const X = L(chat.lang);
-  if (!args[0]) return send(env, chat, X.t("need_symbol", "mgmt"));
+  if (!args[0]) return send(env, chat, X.t("need_symbol"));
   const { c, note } = await deepOr(env, chat, args[0], ["co"], (co) => co.profile && co.profile.officers);
   if (note) return send(env, chat, note);
   const rows = c.co.profile.officers.slice(0, 10).map((o) => X.t("mgmt_row", esc(o.n), esc(o.t || ""), o.age || "", o.pay ? X.money(o.pay) : ""));
@@ -310,7 +310,7 @@ export async function cmdMgmt(env, chat, args) {
 
 export async function cmdRv(env, chat, args) {
   const X = L(chat.lang);
-  if (!args[0]) return send(env, chat, X.t("need_symbol", "rv"));
+  if (!args[0]) return send(env, chat, X.t("need_symbol"));
   const c = await getCompany(env, args[0], ["rv"], X.lang);
   const rv = c.rv;
   if (!rv || !rv.in_list || rv.rows.length < 2) return send(env, chat, X.t("rv_none", esc(c.s)));
@@ -323,7 +323,7 @@ export async function cmdRv(env, chat, args) {
 
 export async function cmdOmon(env, chat, args) {
   const X = L(chat.lang);
-  if (!args[0]) return send(env, chat, X.t("need_symbol", "omon"));
+  if (!args[0]) return send(env, chat, X.t("need_symbol"));
   const c = await getCompany(env, args[0], ["opt"], X.lang);
   const o = c.opt;
   if (!o) return send(env, chat, X.t("omon_none", esc(c.s)));
@@ -365,7 +365,7 @@ export async function cmdMacro(env, chat, args) {
     }
   }
   const rows = d.rows.map((r) => X.t("macro_row", esc(name(r)), v(r, "NGDP_RPCH", iy), v(r, "NGDP_RPCH", iy2), v(r, "PCPIPCH", iy), v(r, "PCPIPCH", iy2)));
-  return send(env, chat, X.t("macro_head", y, y + 1) + "\n" + rows.join("\n") + "\n" + X.t("macro_hint"), kb([[terminalBtn(env, chat, "ECST", X.t("btn_terminal_fn", "ECST"))]]));
+  return send(env, chat, X.t("macro_head", y, y + 1) + "\n" + rows.join("\n"), kb([[terminalBtn(env, chat, "ECST", X.t("btn_terminal_fn", "ECST"))]]));
 }
 
 export async function cmdIpo(env, chat) {
@@ -447,7 +447,7 @@ export async function watchReminders(env, now = new Date()) {
 // ---------------------------------------------------------------------------
 export async function cmdChart(env, chat, args) {
   const X = L(chat.lang);
-  if (!args[0]) return send(env, chat, X.t("chart_usage"));
+  if (!args[0]) return send(env, chat, X.t("need_symbol"));
   const range = normRange(args[1] || "1y");
   const h = await getHistory(env, args[0], range);
   const n = h.c.length;
@@ -494,7 +494,7 @@ async function watchView(env, chat, w) {
     const x = q[s];
     return x && x.px != null ? `${arrow(x.ch)} <b>${esc(s)}</b> ${X.price(x.px)}${x.cur === "₽" ? " ₽" : ""} ${X.pct(x.ch)}` : `⚪ <b>${esc(s)}</b> —`;
   });
-  return send(env, chat, X.t("w_head") + "\n\n" + lines.join("\n") + "\n\n" + X.t("w_remove_hint"),
+  return send(env, chat, X.t("w_head") + "\n\n" + lines.join("\n"),
     kb([[{ text: X.t("btn_refresh"), callback_data: "watch" }, terminalBtn(env, chat, "W", X.t("btn_t_watch"))]]));
 }
 
@@ -509,10 +509,10 @@ export async function cmdPort(env, chat, args, mode) {
     const p = parseSymbol(args[0]);
     const qty = num(args[1]);
     let px = args[2] != null ? num(args[2]) : null;
-    if (!p || !isFinite(qty) || qty <= 0) return send(env, chat, X.t(mode === "buy" ? "buy_usage" : "sell_usage"));
+    if (!p || !isFinite(qty) || qty <= 0) return send(env, chat, X.t("need_qty"));
     if (px == null || !isFinite(px) || px < 0) {
       const q = (await getQuotes(env, [p.key]))[p.key];
-      if (!q || q.px == null) return send(env, chat, esc(X.t("no_price", p.key, mode, qty)));
+      if (!q || q.px == null) return send(env, chat, esc(X.t("no_price", p.key)));
       px = q.px;
     }
     const pos = u.p.find((x) => x.s === p.key);
@@ -539,7 +539,7 @@ export async function cmdPort(env, chat, args, mode) {
   const mixed = new Set(v.rows.map(cur)).size > 1;
   const total = mixed ? "\n" + X.t("port_mixed") :
     "\n" + X.t("port_total", X.money(v.value, cur(v.rows[0])), X.pct(v.plp, 1), (v.pl < 0 ? "−" : "") + X.money(Math.abs(v.pl), cur(v.rows[0])), X.pct(v.dayp));
-  return send(env, chat, X.t("port_head") + "\n\n" + lines.join("\n\n") + "\n" + total + "\n\n" + X.t("port_hint"),
+  return send(env, chat, X.t("port_head") + "\n\n" + lines.join("\n\n") + "\n" + total,
     kb([[{ text: X.t("btn_refresh"), callback_data: "port" }, terminalBtn(env, chat, "PORT", X.t("btn_t_port"))]]));
 }
 
@@ -547,7 +547,7 @@ export async function cmdPort(env, chat, args, mode) {
 // ---------------------------------------------------------------------------
 export async function cmdAlert(env, chat, rest) {
   const X = L(chat.lang);
-  if (!rest) return send(env, chat, X.t("alert_help"));
+  if (!rest) return cmdAlerts(env, chat);
   const m = /^(?:del|delete|rm|удалить)\s+[#№]?(\d+)$/i.exec(rest.trim());
   if (m) {
     const ok = await deleteAlert(env, chat.id, m[1]);

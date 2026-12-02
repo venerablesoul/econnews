@@ -76,7 +76,6 @@ function table(cols, opts){
   var t = el('table', 'tbl'), thead = el('thead'), tr = el('tr');
   cols.forEach(function(c, i){
     var th = el('th', c.sort ? 'sort' : null, c.t);
-    if (c.title) th.title = c.title;
     if (c.l) th.style.textAlign = 'left';
     if (opts.sortKey && c.k === opts.sortKey) { th.classList.add('on'); th.textContent += opts.sortDir > 0 ? ' ▲' : ' ▼' }
     if (c.sort && opts.onSort) th.onclick = function(){ opts.onSort(c.k) };
@@ -253,7 +252,6 @@ var Layout = (function(){
     var b = el('button', 'add', TX('add_fn')); b.type = 'button';
     b.onclick = function(e){ e.stopPropagation(); pickFn(b, s) };
     d.appendChild(b);
-    d.appendChild(el('div', 'hint', TX('empty_hint')));
     if (allEmpty) { var r = el('button', 'reset', TX('reset_link')); r.type = 'button'; r.onclick = function(){ reset() }; d.appendChild(r) }
     d.addEventListener('mousedown', function(){ activeSlot = s });
     return d;
@@ -278,7 +276,7 @@ var Layout = (function(){
       add('h', r, y0[r + 1] - gy / 2, x0[sg[0]], x0[sg[1]] + cw[sg[1]] - x0[sg[0]]);
     });
     function add(kind, k, at, from, len){
-      var d = el('div', 'gutter ' + kind); d.title = TX('gutter_t'); d.dataset.k = k;
+      var d = el('div', 'gutter ' + kind); d.dataset.k = k;
       if (kind === 'v') { d.style.left = at + 'px'; d.style.top = from + 'px'; d.style.height = len + 'px' }
       else { d.style.top = at + 'px'; d.style.left = from + 'px'; d.style.width = len + 'px' }
       d.addEventListener('pointerdown', function(e){ startResize(e, d, kind, k) });
@@ -326,12 +324,12 @@ var Layout = (function(){
     fit(f);
     node.classList.add('floating', 'show'); node.classList.remove('off'); node.style.gridArea = ''; delete node.dataset.slot;
     node.style.left = f.x + 'px'; node.style.top = f.y + 'px'; node.style.width = f.w + 'px'; node.style.height = f.h + 'px'; node.style.zIndex = f.z || 30;
-    var b = node.querySelector('.ph .pfloat'); if (b) { b.textContent = '▣'; b.title = TX('dock_t') }
+    var b = node.querySelector('.ph .pfloat'); if (b) b.textContent = '▣';
   }
   function unfloatNode(node){
     if (!node.classList.contains('floating')) return;
     node.classList.remove('floating'); ['left', 'top', 'width', 'height', 'zIndex'].forEach(function(k){ node.style[k] = '' });
-    var b = node.querySelector('.ph .pfloat'); if (b) { b.textContent = '⧉'; b.title = TX('float_t') }
+    var b = node.querySelector('.ph .pfloat'); if (b) b.textContent = '⧉';
   }
   function raise(pid){
     var f = st.float[pid], node = $(pid); if (!f || !node) return;
@@ -424,17 +422,17 @@ function openMenu(anchor, items, onPick, head){
 function closeMenu(){ var m = $('fnmenu'); if (m) m.remove() }
 document.querySelectorAll('.panel').forEach(function(p){
   var ph = p.querySelector('.ph'); if (!ph) return;
-  var b = el('button', 'pick', '▾'); b.title = TX('pick_t');
+  var b = el('button', 'pick', '▾');
   var code = ph.querySelector('.code');
   if (code && code.nextSibling) ph.insertBefore(b, code.nextSibling); else ph.appendChild(b);
   b.onclick = function(e){ e.stopPropagation(); pickFn(b, p.dataset.slot) };
-  var fl = el('button', 'pfloat', '⧉'); fl.type = 'button'; fl.title = TX('float_t');
+  var fl = el('button', 'pfloat', '⧉'); fl.type = 'button';
   fl.onclick = function(e){ e.stopPropagation(); if (Layout.isFloat(p.id)) Layout.dock(p.id); else Layout.float(p.id) };
   ph.appendChild(fl);
-  var x = el('button', 'pclose', '✕'); x.type = 'button'; x.title = TX('close_t');
+  var x = el('button', 'pclose', '✕'); x.type = 'button';
   x.onclick = function(e){ e.stopPropagation(); Layout.close(p.id) };
   ph.appendChild(x);
-  var rz = el('div', 'fresize'); rz.title = TX('fresize_t'); p.appendChild(rz);
+  var rz = el('div', 'fresize'); p.appendChild(rz);
   rz.addEventListener('pointerdown', function(e){
     if (!Layout.isFloat(p.id) || e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
@@ -523,7 +521,7 @@ window.addEventListener('resize', function(){
   var n = 0;
   FAV.forEach(function(f){
     if (f === '|') { bar.appendChild(el('span', 'sep')); return }
-    var b = el('button', null, f[0].replace(/ BTC$/, '')); b.type = 'button'; b.title = TX(f[1]) + (n < 9 ? ' · Alt+' + (n + 1) : '');
+    var b = el('button', null, f[0].replace(/ BTC$/, '')); b.type = 'button';
     if (n < 9) b.appendChild(el('i', null, String(n + 1)));
     b.onclick = function(){ T.runCommand(f[0]) };
     bar.appendChild(b); n++;
@@ -631,9 +629,9 @@ function desMain(box, d){
       [TX('k_list'), p.list ? TX('k_level', p.list) : '—'], [TX('k_dayhi'), price(q.h)], [TX('k_daylo'), price(q.l)]]);
   } else {
     kv(box, [
-      [TX('k_mcap'), money((m.mcap || p.mcap) * 1e6), null, TX('k_mcap_t')], ['P/E', num(m.pe, 1), null, TX('k_pe_t')], [TX('k_fpe'), num(m.fpe, 1)],
-      ['P/S', num(m.ps, 1), null, TX('k_ps_t')], ['P/B', num(m.pb, 1), null, TX('k_pb_t')], ['EV/EBITDA', num(m.evebitda, 1)],
-      [TX('k_div'), m.dy ? num(m.dy, 2) + '%' : TX('k_none')], [TX('k_beta'), num(m.beta, 2), null, TX('k_beta_t')], [TX('k_eps'), m.eps != null ? '$' + num(m.eps, 2) : '—'],
+      [TX('k_mcap'), money((m.mcap || p.mcap) * 1e6)], ['P/E', num(m.pe, 1)], [TX('k_fpe'), num(m.fpe, 1)],
+      ['P/S', num(m.ps, 1)], ['P/B', num(m.pb, 1)], ['EV/EBITDA', num(m.evebitda, 1)],
+      [TX('k_div'), m.dy ? num(m.dy, 2) + '%' : TX('k_none')], [TX('k_beta'), num(m.beta, 2)], [TX('k_eps'), m.eps != null ? '$' + num(m.eps, 2) : '—'],
       [TX('k_revg'), pct(m.revg, 1), cls(m.revg)], [TX('k_epsg'), pct(m.epsg, 1), cls(m.epsg)], ['ROE', m.roe != null ? num(m.roe, 1) + '%' : '—'],
       [TX('k_gm'), m.gm != null ? num(m.gm, 1) + '%' : '—'], [TX('k_om'), m.om != null ? num(m.om, 1) + '%' : '—'], [TX('k_nm'), m.nm != null ? num(m.nm, 1) + '%' : '—'],
       [TX('k_de'), num(m.de, 2)], [TX('k_cr'), num(m.cr, 2)], [TX('k_shares'), p.shares ? fmt(p.shares, 0) + TX('k_mln') : '—'],
@@ -1036,7 +1034,7 @@ function renderHP(){
   $('hp-code').textContent = hp.tab;
   if (!T.api()) return noApi(box, TX('m_hp'));
   if (hp.tab === 'COMP') return renderComp(box);
-  if (!hp.sym) { clear(box).appendChild(el('div', 'empty', TX('hp_ask'))); $('hp-title').textContent = TX('hp_x'); return }
+  if (!hp.sym) { clear(box); $('hp-title').textContent = TX('hp_x'); return }
   $('hp-title').textContent = TX('hp_x', hp.sym);
   var sym = hp.sym, range = hp.range;
   loading(box, TX('loading_x', sym));
@@ -1062,14 +1060,14 @@ function drawHP(box, h){
    [TX('hp_max'), price(Math.max.apply(null, highs))], [TX('hp_vol'), avgv ? fmt(avgv, 0) : '—'], [TX('hp_pts'), String(n)]].forEach(function(x){
     var s = el('span', null, x[0] + ': '); s.appendChild(el('b', x[2] || null, x[1])); st.appendChild(s);
   });
-  var csv = el('button', 'chipbtn', '⤓ CSV'); csv.title = TX('csv_t');
+  var csv = el('button', 'chipbtn', '⤓ CSV');
   var csvText = function(){
     var lines = ['date,open,high,low,close,volume'];
     for (var i = 0; i < n; i++) lines.push([new Date(h.t[i] * 1000).toISOString().slice(0, intra ? 16 : 10).replace('T', ' '), h.o[i], h.h[i], h.l[i], h.c[i], h.v[i] == null ? '' : h.v[i]].join(','));
     return lines.join('\n') + '\n';
   };
   csv.onclick = function(){ if (!downloadText(h.s.replace(/[^A-Za-z0-9_.-]/g, '_') + '_' + (h.range || hp.range) + '.csv', csvText())) alert(TX('save_fail')) };
-  var cp = el('button', 'chipbtn', TX('copy')); cp.title = TX('copy_t');
+  var cp = el('button', 'chipbtn', TX('copy'));
   cp.onclick = function(){ copyText(csvText().replace(/,/g, '\t')).then(function(){ cp.textContent = TX('copied') }, function(e){ cp.textContent = '✕ ' + e.message }) };
   var s50 = sma(h.c, 50), s200 = sma(h.c, 200), r14 = rsi(h.c, 14), rNow = r14[n - 1];
   var lastS200 = s200[n - 1];
@@ -1112,7 +1110,7 @@ function renderComp(box){
   });
   f.onsubmit = function(e){ e.preventDefault(); inp.value.split(/[\s,]+/).filter(Boolean).forEach(function(s){ s = upSym(s); if (hp.comp.indexOf(s) < 0 && hp.comp.length < 6) hp.comp.push(s) }); store('comp_syms', JSON.stringify(hp.comp)); renderHP() };
   box.appendChild(f);
-  if (!hp.comp.length) { box.appendChild(el('div', 'empty', TX('comp_empty'))); return }
+  if (!hp.comp.length) return;
   var cv = el('div', 'cv'); box.appendChild(cv);
   var note = el('div', 'note', TX('loading_d')); box.appendChild(note);
   var syms = hp.comp.slice(), range = hp.range;
@@ -1188,7 +1186,7 @@ var EQS_PRESETS = {
 };
 var EQS_T = TX('eqs_cols');
 var EQS_COLS = ['s', 'n', 'sec', 'px', 'ch', 'mcap', 'pe', 'fpe', 'dy', 'revg', 'roe', 'rytd', 'r52', 'beta'].map(function(k){
-  return {k: k, t: EQS_T[k], sort: 1, l: k === 'n' || k === 'sec' ? 1 : 0, title: k === 'revg' ? TX('revg_t') : null};
+  return {k: k, t: EQS_T[k], sort: 1, l: k === 'n' || k === 'sec' ? 1 : 0};
 });
 var EQS_ALIAS = {GAINERS: 'leaders', LEADERS: 'leaders', 'ЛИДЕРЫ': 'leaders', LOSERS: 'losers', 'АУТСАЙДЕРЫ': 'losers', VALUE: 'value', CHEAP: 'value',
   'ДЕШЁВЫЕ': 'value', 'ДЕШЕВЫЕ': 'value', DIV: 'div', DIVIDENDS: 'div', 'ДИВИДЕНДЫ': 'div', GROWTH: 'growth', 'РОСТ': 'growth', YEAR: 'year', 'ГОД': 'year', ALL: '', 'ВСЕ': ''};
@@ -1429,7 +1427,7 @@ function drawGc(box, d){
   sel.forEach(function(c){ curves[c].t.forEach(function(t, i){ if (!labels.some(function(x){ return x[0] === t })) labels.push([t, curves[c].x[i]]) }) });
   labels.sort(function(a, b){ return a[1] - b[1] });
   var gcols = [{t: TX('term')}];
-  sel.forEach(function(c){ gcols.push({t: curves[c].flag + ' ' + c}); gcols.push({t: TX('wk'), title: TX('wk_t')}) });
+  sel.forEach(function(c){ gcols.push({t: curves[c].flag + ' ' + c}); gcols.push({t: TX('wk')}) });
   var tb = table(gcols);
   labels.forEach(function(L){
     var tr = el('tr'); tr.appendChild(td(L[0], 'l'));
@@ -1858,7 +1856,7 @@ var My = (function(){
       tr.appendChild(td(s, 'l tkc')); tr.appendChild(td(nm && nm !== s ? nm : '', 'l'));
       var p = td(x.px != null ? price(x.px) + (x.cur === '₽' ? ' ₽' : '') : '—', 'num'); p.dataset.k = 'p'; tr.appendChild(p);
       var c = chg(x.ch); c.dataset.k = 'c'; tr.appendChild(c);
-      var xx = el('td', 'x'), del = el('button', null, '✕'); del.title = TX('remove');
+      var xx = el('td', 'x'), del = el('button', null, '✕');
       del.onclick = function(e){ e.stopPropagation(); st.w = st.w.filter(function(z){ return z !== s }); push(); render() };
       xx.appendChild(del); tr.appendChild(xx);
       tr.onclick = function(){ openSym(s) };
@@ -1869,7 +1867,7 @@ var My = (function(){
   }
   function renderPort(box){
     var qty = el('input', 'n'); qty.placeholder = TX('qty'); qty.inputMode = 'decimal'; qty.dataset.k = 'port-q';
-    var pr = el('input', 'n'); pr.placeholder = TX('px_ph'); pr.inputMode = 'decimal'; pr.title = TX('px_t'); pr.dataset.k = 'port-p';
+    var pr = el('input', 'n'); pr.placeholder = TX('px_ph'); pr.inputMode = 'decimal'; pr.dataset.k = 'port-p';
     var sell = el('button', 'btn', TX('sell')); sell.type = 'button';
     var fm = form(TX('ticker'), TX('buy'), function(v){ trade(v, qty.value, pr.value, 1) }, [qty, pr]);
     fm.f.appendChild(sell);
@@ -1889,7 +1887,7 @@ var My = (function(){
       var c = chg(qq.ch); c.dataset.k = 'c'; tr.appendChild(c);
       tr.appendChild(td(money(val, cur), 'num')); tr.appendChild(td(pl == null ? '—' : (pl >= 0 ? '+' : '') + money(pl, cur), 'num ' + cls(pl)));
       tr.appendChild(chg(pl != null && x.c ? (qq.px / x.c - 1) * 100 : null, 1));
-      var xx = el('td', 'x'), del = el('button', null, '✕'); del.title = TX('remove_pos');
+      var xx = el('td', 'x'), del = el('button', null, '✕');
       del.onclick = function(e){ e.stopPropagation(); if (!confirm(TX('remove_q', x.s))) return; st.p = st.p.filter(function(z){ return z !== x }); push(); render() };
       xx.appendChild(del); tr.appendChild(xx);
       tr.onclick = function(){ openSym(x.s) };
@@ -1948,7 +1946,7 @@ var My = (function(){
       tr.appendChild(td(cond, 'l'));
       var x = a.s ? q(a.s) : null; tr.appendChild(td(x && x.px != null ? price(x.px) + ' ' + pct(x.ch) : '', 'num'));
       tr.appendChild(td(a.t ? dmy(a.t.slice(0, 10)) : '', 'num'));
-      var xx = el('td', 'x'), del = el('button', null, '✕'); del.title = TX('del');
+      var xx = el('td', 'x'), del = el('button', null, '✕');
       del.onclick = function(){ api('/api/me', {method: 'POST', body: {op: 'alert_del', id: a.id}}).then(function(d){ st.alerts = d.alerts || []; render() }).catch(function(e){ st.msg = e.message; render() }) };
       xx.appendChild(del); tr.appendChild(xx); tb.body.appendChild(tr);
     });
@@ -1969,7 +1967,7 @@ var My = (function(){
     [[TX('pp_equity'), money(eq)], [TX('pp_cash'), money(paper.cash)], [TX('pp_pl'), (tot >= 0 ? '+' : '') + money(tot) + ' (' + pct(tot / paper.start * 100) + ')', cls(tot)],
      [TX('pp_trades'), fmt(paper.hist.length, 0)]].forEach(function(x){ var sp = el('span', null, x[0] + ': '); sp.appendChild(el('b', x[2] || null, x[1])); stl.appendChild(sp) });
     box.appendChild(stl);
-    var amt = el('input', 'n'); amt.placeholder = TX('pp_amt'); amt.dataset.k = 'paper-a'; amt.title = TX('pp_amt_t'); amt.style.width = '110px';
+    var amt = el('input', 'n'); amt.placeholder = TX('pp_amt'); amt.dataset.k = 'paper-a'; amt.style.width = '110px';
     var sell = el('button', 'btn', TX('sell')); sell.type = 'button';
     var fm = form(TX('ticker'), TX('buy'), function(v){ paperTrade(v, amt.value, 1) }, [amt]);
     fm.f.appendChild(sell);

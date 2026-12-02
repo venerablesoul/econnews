@@ -165,7 +165,6 @@ function symBar(box){
   var f = el('form', 'frm'); f.autocomplete = 'off';
   MAIN.forEach(function(s){ f.appendChild(chip(s, s === ox.sym, function(){ ox.sym = s; store('gex_sym', s); render() })) });
   var i = el('input', 't'); i.placeholder = TX('gex_other'); i.style.width = '90px'; i.value = MAIN.indexOf(ox.sym) < 0 ? ox.sym : '';
-  i.title = STOCKS.join(' ');
   f.appendChild(i);
   f.onsubmit = function(e){ e.preventDefault(); if (i.value.trim()) { ox.sym = norm(i.value); store('gex_sym', ox.sym); render() } };
   box.appendChild(f);
@@ -183,8 +182,8 @@ function regime(d){ var g = d.tot && d.tot.gex; return g == null ? null : g >= 0
 var MEAS = [['cp', 'gex_m_cp'], ['net', 'gex_m_net'], ['front', 'gex_m_front'], ['vanna', 'gex_m_vanna'], ['charm', 'gex_m_charm'], ['oi', 'gex_m_oi']];
 function drawGex(box, d){
   var S = d.px, lv = d.levels || {}, tot = d.tot || {};
-  stat(box, [[TX('gex_spot'), px(S)], [TX('gex_total'), usd(tot.gex), tot.gex >= 0 ? 'up' : 'down', TX('gex_total_t')], [TX('gex_flip'), px(lv.zero, S) + ' ' + dist(lv.zero, S), null, TX('gex_flip_t')],
-    [TX('gex_cwall'), px(lv.cwall, S), 'up', TX('gex_cwall_t')], [TX('gex_pwall'), px(lv.pwall, S), 'down', TX('gex_pwall_t')], [TX('gex_pcr'), tot.pcr_oi == null ? '—' : fmt(tot.pcr_oi, 2)]]);
+  stat(box, [[TX('gex_spot'), px(S)], [TX('gex_total'), usd(tot.gex), tot.gex >= 0 ? 'up' : 'down'], [TX('gex_flip'), px(lv.zero, S) + ' ' + dist(lv.zero, S)],
+    [TX('gex_cwall'), px(lv.cwall, S), 'up'], [TX('gex_pwall'), px(lv.pwall, S), 'down'], [TX('gex_pcr'), tot.pcr_oi == null ? '—' : fmt(tot.pcr_oi, 2)]]);
   var f = el('div', 'frm');
   MEAS.forEach(function(m){ f.appendChild(chip(TX(m[1]), ox.measure === m[0], function(){ ox.measure = m[0]; store('gex_meas', m[0]); clear(box); symBar(box); drawGex(box, d) })) });
   box.appendChild(f);
@@ -358,7 +357,6 @@ function surface(wrap, zs, o){
     for (var s = 0; s < gw; s++) { g.fillStyle = seq(s / gw); g.fillRect(gx + s, gy, 1, 7) }
     g.fillStyle = K.muted; g.fillText(o.zfmt(zlo), gx, gy + 16); var hi = o.zfmt(zhi); g.fillText(hi, gx + gw - g.measureText(hi).width, gy + 16);
     g.fillText(o.zname + ' · ' + o.xname + ' × ' + o.yname, 10, 12);
-    g.fillStyle = K.faint; g.fillText(TX('gex_drag'), 10, H - 10);
   });
   if (!wrap.__drag) {
     wrap.__drag = true;
@@ -403,7 +401,7 @@ function gfmt(k){ return function(v){ return v == null ? '—' : k === 'dc' || k
 function drawGrk(box, d){
   var gk = d.grk || {}, S = d.px;
   var f = el('div', 'frm');
-  GRK.forEach(function(x){ f.appendChild(chip(x[1], ox.grk === x[0], function(){ ox.grk = x[0]; clear(box); symBar(box); drawGrk(box, d) }, TX('grk_' + x[0]))) });
+  GRK.forEach(function(x){ f.appendChild(chip(x[1], ox.grk === x[0], function(){ ox.grk = x[0]; clear(box); symBar(box); drawGrk(box, d) })) });
   f.appendChild(el('span', 'tc-sep'));
   [['table', 'gex_table'], ['3d', 'gex_3d']].forEach(function(m){ f.appendChild(chip(TX(m[1]), ox.gmode === m[0], function(){ ox.gmode = m[0]; clear(box); symBar(box); drawGrk(box, d) })) });
   box.appendChild(f);

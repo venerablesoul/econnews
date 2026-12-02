@@ -254,13 +254,13 @@ function render(){
   var wrap = el('div', 'cv fl-cv');
   if (fl.tab !== 'BOOK') {
     var zc = el('div', 'zctl z-' + fl.tab); wrap.appendChild(zc);
-    [['−', -1, 'zoom_out_t'], ['＋', 1, 'zoom_in_t'], ['⟲', 0, 'zoom_reset_t']].forEach(function(z){
-      var b = el('button', 'chipbtn zb', z[0]); b.type = 'button'; b.title = TX(z[2]) + ' — ' + TX('fl_zoom_hint_' + (fl.tab === 'CVD' ? 'CVD' : 'XY'));
+    [['−', -1], ['＋', 1], ['⟲', 0]].forEach(function(z){
+      var b = el('button', 'chipbtn zb', z[0]); b.type = 'button';
       b.onclick = function(){ if (z[1]) zoomBy(z[1], false); else fl.z[fl.tab] = zdef()[fl.tab]; repaint() };
       zc.appendChild(b);
     });
     if (fl.tab === 'HEAT') {
-      var cb = el('button', 'chipbtn zb', '◐'); cb.type = 'button'; cb.title = TX('fl_contrast_t');
+      var cb = el('button', 'chipbtn zb', '◐'); cb.type = 'button';
       cb.onclick = function(){ fl.con = (fl.con + 1) % CONTRAST.length; store('flow_con', String(fl.con)); if (M) M._lv = null; repaint() };
       zc.appendChild(cb);
     }
@@ -271,7 +271,6 @@ function render(){
   var repaint = function(){ try { wrap.__paint() } catch(e){ console.error(e) } };
   if (fl.tab !== 'BOOK') zoomable(wrap, repaint);
   var note = el('div', 'note', TX('fl_note_' + fl.tab));
-  if (fl.tab !== 'BOOK') { note.appendChild(el('br')); note.appendChild(el('b', 'zhint', '🔍 ' + TX('fl_zoom_hint_' + (fl.tab === 'CVD' ? 'CVD' : 'XY')))) }
   box.appendChild(note);
   start();
   if (fl.tab === 'CVD' && M && !M.kl && M.opened) klines(M).catch(function(e){ status(TX('fl_fail', e.message || e), true) });

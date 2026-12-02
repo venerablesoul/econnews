@@ -72,8 +72,8 @@ await test("names: sectors, trade labels, news fields in both languages", () => 
   assert.equal(newsField(fresh, "title", "ru"), "ФРС сохранила ставку");
   assert.equal(newsField(old, "title", "en"), "Tesla shares plunge after recall");
   assert.equal(newsField(old, "title", "ru"), "Акции Tesla обвалились после отзыва");
-  assert.equal(t("en", "need_symbol", "des"), "Add a ticker, for example: /des AAPL");
-  assert.equal(t("ru", "need_symbol", "des"), "Укажите тикер, например: /des AAPL");
+  assert.equal(t("en", "need_symbol"), "A ticker is needed.");
+  assert.equal(t("ru", "need_symbol"), "Нужен тикер.");
   assert.equal(t("xx", "rates_none"), "No data yet.", "unknown language falls back to English");
 });
 
@@ -378,7 +378,7 @@ await test("the webhook without the secret is rejected", async () => {
 await test("bot (English by default): /start, /q /des /fa /ern /anr /cn /hds", async () => {
   let out = await msg("/start", 555, "private", { language_code: "ru" });
   assert.match(texts(out), /You are subscribed/);
-  assert.match(texts(out), /Русский язык: \/lang ru/, "a Russian Telegram app gets the hint");
+  assert.ok(!/\/lang|\/help/.test(texts(out)), "no hints after /start");
   assert.match(texts(out), /Top stories of the day/);
   assert.match(texts(out), /Fed holds rates/);
   assert.match(texts(out), /💡 Rates stay high for longer/);
@@ -467,8 +467,8 @@ await test("Chinese and Arabic: every text exists, with the same arguments, plac
       }
     }
   }
-  assert.equal(t("zh", "need_symbol", "des"), "请加上股票代码，例如：/des AAPL");
-  assert.equal(t("ar", "need_symbol", "des"), "أضف رمز السهم، مثلًا: /des AAPL");
+  assert.equal(t("zh", "need_symbol"), "需要股票代码。");
+  assert.equal(t("ar", "need_symbol"), "يلزم رمز السهم.");
 });
 
 await test("number and date formats in Chinese and Arabic", async () => {
@@ -491,7 +491,7 @@ await test("number and date formats in Chinese and Arabic", async () => {
 await test("bot: the language buttons, and /lang zh and ar switch the chat everywhere", async () => {
   const ZHC = 557, ARC = 558;
   let out = await msg("/start", ZHC, "private", { language_code: "zh-hans" });
-  assert.match(texts(out), /中文：\/lang zh/, "a Chinese Telegram app gets the hint");
+  assert.ok(!/\/lang/.test(texts(out)), "no language hint after /start");
   assert.ok(buttons(out).some((b) => b.callback_data === "lang" && b.text === "🌐 Language"), "the main menu has the language button");
   out = await cb("lang", ZHC);
   assert.deepEqual(buttons(out).map((b) => b.callback_data), ["lang:en", "lang:ru", "lang:zh", "lang:ar"]);
@@ -653,7 +653,27 @@ await test("bot: a ticker as a plain message", async () => {
   out = await msg("нефть", RU);
   assert.match(texts(out), /Нефть Brent/);
   out = await msg("hi");
-  assert.match(texts(out), /Commands/);
+  assert.equal(texts(out), "I send economic news on my own.");
+});
+
+await test("bot: no usage hints in any language, only /help and /menu list commands", async () => {
+  const hint = /(^|[\s(«:：])\/[a-z]{2,}/m;
+  const ids = { en: 5601, ru: 5602, zh: 5603, ar: 5604 };
+  for (const [lang, id] of Object.entries(ids)) {
+    await msg("/lang " + lang, id);
+    for (const c of ["/start", "/lang " + lang, "/q", "/chart", "/des", "/fa", "/buy", "/sell AAPL", "/watch", "/port",
+      "/alert", "/alert nonsense words", "/alert del 99", "/alerts", "/macro", "/calendar", "/trades", "/earnings", "/stop",
+      "hi", "/nonsense"]) {
+      const out = texts(await msg(c, id));
+      assert.ok(out.length > 0, lang + " " + c + " answers");
+      assert.ok(!hint.test(out), lang + " " + c + " → " + out);
+    }
+    assert.match(texts(await msg("/help", id)), hint, lang + ": /help still lists the commands");
+    assert.match(texts(await msg("/menu", id)), hint, lang + ": /menu still lists the commands");
+  }
+  assert.equal(texts(await msg("/q", ids.ru)), "Нужен тикер.");
+  assert.equal(texts(await msg("/buy", ids.ru)), "Нужны тикер и количество.");
+  assert.match(texts(await msg("/alert", ids.en)), /No alerts/, "/alert alone shows the alerts");
 });
 
 await test("replies from data.json: news and markets texts", () => {
@@ -666,9 +686,9 @@ await test("replies from data.json: news and markets texts", () => {
 await test("/api/me: owner sign-in, watchlist, portfolio, alerts, errors in the asked language", async () => {
   let r = await api("/api/me");
   assert.equal(r.json.ok, false);
-  assert.match(r.json.error, /Open the terminal/);
+  assert.equal(r.json.error, "Not signed in.");
   r = await api("/api/me?lang=ru");
-  assert.match(r.json.error, /Откройте терминал/);
+  assert.equal(r.json.error, "Вход не выполнен.");
   const H = { "X-Owner-Key": "pw", "Content-Type": "application/json" };
   r = await api("/api/me", H);
   assert.equal(r.json.ok, true);
@@ -679,7 +699,7 @@ await test("/api/me: owner sign-in, watchlist, portfolio, alerts, errors in the 
   assert.equal(r.json.ok, true, JSON.stringify(r.json));
   assert.equal(r.json.alerts.length, 1);
   r = await api("/api/me", H, "POST", { op: "alert_add", text: "???" });
-  assert.match(r.json.error, /Didn't get the alert/);
+  assert.equal(r.json.error, "Didn't understand the alert.");
   r = await api("/api/me", H, "POST", { op: "alert_del", id: (await api("/api/me", H)).json.alerts[0].id });
   assert.equal(r.json.alerts.length, 0);
   r = await api("/api/me", { "X-Owner-Key": "wrong" });

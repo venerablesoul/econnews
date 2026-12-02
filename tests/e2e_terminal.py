@@ -411,7 +411,7 @@ def run():
         page.wait_for_selector("#my-body form input.t")
         page.click("#my-body form button.solid")
         page.wait_for_function("document.querySelector('#my-body .err')", timeout=8000)
-        check("ALRT: server error in English", "Didn't get the alert" in page.inner_text("#my-body .err"), page.inner_text("#my-body .err"))
+        check("ALRT: server error in English", "Didn't understand the alert" in page.inner_text("#my-body .err"), page.inner_text("#my-body .err"))
         cmd(page, "W")
         page.wait_for_function("document.querySelectorAll('#my-body tbody tr').length >= 2", timeout=8000)
         me = {}
@@ -453,6 +453,9 @@ def run():
         cmd(page, "HELP")
         check("HELP: the command table in English", "company card" in page.inner_text("#ov-help") and page.locator("#help-t tr").count() > 30)
         page.keyboard.press("Escape")
+        tips = page.evaluate("[].slice.call(document.querySelectorAll('button[title], input[title], nav[title], .lay[title], .gutter[title], .fresize[title], [data-i18n-title]')).map(function(e){ return e.outerHTML.slice(0, 80) })")
+        check("no hover hints on buttons and fields", tips == [], tips)
+        check("the command line has no examples", page.get_attribute("#cmd", "placeholder") == "command", page.get_attribute("#cmd", "placeholder"))
 
         page2 = ctx.new_page()
         watch(page2)

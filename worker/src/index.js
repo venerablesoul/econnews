@@ -272,7 +272,7 @@ export async function handleUpdate(update, env) {
         }
       } catch (e) {  }
     }
-    await send(env, chat, t(chat.lang, "plain_text") + t(chat.lang, "help_short"), keyboard(env, chat));
+    await send(env, chat, t(chat.lang, "plain_text"), keyboard(env, chat));
     return;
   }
   const parts = text.split(/\s+/);
@@ -288,11 +288,8 @@ async function command(cmd, args, rest, chat, from, env) {
     const fresh = await subscribe(env, chat, from);
     if (owner) await env.SUBS.delete(OWNER_OFF);
     chat.newsOn = true;
-    const lc = String(from.language_code || "");
-    const en = X.lang === "en";
-    const hints = { ruHint: en && /^(ru|uk|be|kk)/i.test(lc), zhHint: en && /^zh/i.test(lc), arHint: en && /^ar/i.test(lc) };
-    const hello = [...X.t("hello", { fresh, owner, ...hints }), X.t("help_short")]
-      .filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
+    const hello = X.t("hello", { fresh, owner })
+      .filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n").trim();
     await send(env, chat, hello, keyboard(env, chat));
     await command("news", [], "", chat, from, env);
     return;
@@ -302,7 +299,7 @@ async function command(cmd, args, rest, chat, from, env) {
     if (!want) return void await send(env, chat, X.t("lang_usage"), langButtons);
     const lang = await setLang(env, chat.id, want);
     const c2 = { ...chat, lang };
-    await send(env, c2, t(lang, "lang_set") + "\n\n" + t(lang, "help_short"), keyboard(env, c2));
+    await send(env, c2, t(lang, "lang_set"), keyboard(env, c2));
     return;
   }
   if (cmd === "stop") {
@@ -339,7 +336,7 @@ async function command(cmd, args, rest, chat, from, env) {
     }
     return;
   }
-  await send(env, chat, X.t("unknown") + X.t("help"));
+  await send(env, chat, X.t("unknown"));
 }
 
 // ---------------------------------------------------------------------------
@@ -442,7 +439,7 @@ export function tradesText(data, lang = "en") {
   let out = "";
   if (c.length) out += X.t("trd_congress") + "\n\n" + c.join("\n\n");
   if (i.length) out += (out ? "\n\n" : "") + X.t("trd_insiders") + "\n\n" + i.join("\n\n");
-  return out + "\n\n" + X.t("trd_more");
+  return out;
 }
 
 // ---------------------------------------------------------------------------

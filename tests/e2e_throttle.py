@@ -204,7 +204,7 @@ def main():
         print(f"       ('SERVER ✕' after {t_x:.1f} s of no answer)")
         check("C: 'SERVER ✕' only after several tries (>8 s)", t_x > 8, f"{t_x:.1f} s")
         title = page.evaluate("document.getElementById('st-data').title")
-        check("C: the status explains the throttling", "Cloudflare" in title, title)
+        check("C: the status shows the server error", "Bot server unavailable" in title and "Cloudflare" not in title, title)
         ports = sorted({p for _, p, _, _ in log["req"]})
         check("C: all six lanes were tried", ports == [443, 2053, 2083, 2087, 2096, 8443], ports)
         check("C: no script errors", not errors, errors)

@@ -291,7 +291,7 @@ function drawFpc(box){
     note.remove();
     rows = rows.filter(function(r){ return r.r });
     rows.sort(function(a, b){ var x = a.r[mon.fpcSort], y = b.r[mon.fpcSort]; return (x == null) - (y == null) || (y - x) * -mon.fpcDir });
-    var colsDef = [{t: '#', l: true}, {t: 'ETF', l: true}, {t: TX('name'), l: true}].concat(FPC_P.map(function(p){ return {t: TX('per_' + p), k: p, sort: true, title: p === '3y' ? TX('per_ann') : ''} }));
+    var colsDef = [{t: '#', l: true}, {t: 'ETF', l: true}, {t: TX('name'), l: true}].concat(FPC_P.map(function(p){ return {t: TX('per_' + p), k: p, sort: true} }));
     var tb = table(colsDef, {sortKey: mon.fpcSort, sortDir: -mon.fpcDir, onSort: function(k){ if (mon.fpcSort === k) mon.fpcDir = -mon.fpcDir; else { mon.fpcSort = k; mon.fpcDir = -1 } drawFpc(box) }});
     rows.forEach(function(r, i){
       var tr = el('tr', 'row'); tr.appendChild(td(String(i + 1), 'l')); tr.appendChild(td(r.s, 'l tkc')); tr.appendChild(td(FUND_NAME[r.s] ? FUND_NAME[r.s][I.ru ? 3 : 2] : r.name || '', 'l nm'));

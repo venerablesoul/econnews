@@ -22,8 +22,7 @@ S = {
         "en": ("✅ <b>Economic news bot is running</b>\n"
                "Watching {n} sources, checking every ~5 minutes.\n"
                "9:00 MSK — overnight highlights and today's calendar, 21:00 — the day in review.\n"
-               "An hour before key data (inflation, Fed/ECB decisions) you get a reminder.\n"
-               "Русский язык: /lang ru · 中文: /lang zh · العربية: /lang ar"),
+               "An hour before key data (inflation, Fed/ECB decisions) you get a reminder."),
         "ru": ("✅ <b>Бот экономических новостей запущен</b>\n"
                "Слежу за {n} источниками, проверка каждые ~5 минут.\n"
                "В 9:00 МСК — главное за ночь и календарь дня, в 21:00 — итоги дня.\n"
@@ -136,8 +135,8 @@ S = {
                          "ru": "<i>Руководители компаний покупают или продают свои акции.</i>",
                          "zh": "<i>公司高管买卖本公司股票。</i>",
                          "ar": "<i>مديرو الشركات يشترون أسهم شركاتهم أو يبيعونها.</i>"},
-    "trd_more": {"en": "<i>…and {n} more — in the terminal (TRD command)</i>", "ru": "<i>…и ещё {n} — в терминале (команда TRD)</i>",
-                 "zh": "<i>……另有 {n} 笔，请见终端（TRD 命令）</i>", "ar": "<i>…و{n} أخرى في المنصة (الأمر TRD)</i>"},
+    "trd_more": {"en": "<i>…and {n} more in the terminal</i>", "ru": "<i>…и ещё {n} — в терминале</i>",
+                 "zh": "<i>……另有 {n} 笔，请见终端</i>", "ar": "<i>…و{n} أخرى في المنصة</i>"},
     "trd_traded": {"en": "traded {d}, disclosed {d2}", "ru": "сделка {d}, раскрыта {d2}",
                    "zh": "交易 {d}，披露 {d2}", "ar": "الصفقة {d}، الإفصاح {d2}"},
     "trd_shares": {"en": "{n} shares at ${p}", "ru": "{n} акций по ${p}", "zh": "{n} 股，每股 ${p}", "ar": "{n} سهم بسعر ${p}"},
