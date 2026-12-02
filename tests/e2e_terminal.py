@@ -595,6 +595,7 @@ def run():
         mkt_ = f.evaluate("(function(){ var m = FLOWX.market(), bb = -1e9, ba = 1e9; m.bids.forEach(function(_, p){ if (p > bb) bb = p }); m.asks.forEach(function(_, p){ if (p < ba) ba = p }); return {bb: bb, ba: ba, n: m.bids.size, tr: m.trades.length} })()")
         check("HEAT: the order book is kept in sync (snapshot + diffs, never crossed)", mkt_["n"] > 900 and mkt_["bb"] < mkt_["ba"] and mkt_["tr"] > 100, mkt_)
         check("HEAT: the heatmap draws", fdrawn() > 50000)
+        check("HEAT: no description under the panel", f.locator("#flow-body .note").count() == 0)
         shot(f, "23_heat")
         def hz():
             return f.evaluate("JSON.stringify(FLOWX.state.z.HEAT)")

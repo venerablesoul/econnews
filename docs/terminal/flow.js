@@ -270,8 +270,6 @@ function render(){
   wrap.__paint = function(){ ({HEAT: paintHeat, BOOK: paintBook, FOOT: paintFoot, CVD: paintCvd}[fl.tab] || paintHeat)(wrap) };
   var repaint = function(){ try { wrap.__paint() } catch(e){ console.error(e) } };
   if (fl.tab !== 'BOOK') zoomable(wrap, repaint);
-  var note = el('div', 'note', TX('fl_note_' + fl.tab));
-  box.appendChild(note);
   start();
   if (fl.tab === 'CVD' && M && !M.kl && M.opened) klines(M).catch(function(e){ status(TX('fl_fail', e.message || e), true) });
   if (M && M.synced) loop();
