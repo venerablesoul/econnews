@@ -628,8 +628,6 @@ function shipLines(kind, v, t){
   return {s: s, moving: moving};
 }
 function trackNote(p){
-  if (p.trk && p.trk.length && p.trk0) p.s.push(TX('gm_ship_trk', fmt((Date.now() - p.trk0) / 3600e3, 1)));
-  else if (p.pf) p.s.push(TX('gm_ship_ahead'));
   return p;
 }
 
@@ -794,8 +792,7 @@ function drawSplc(){
       row.onclick = function(){ sel = sel === n.id ? null : n.id; paint(); side() };
       sd.appendChild(row);
     });
-    var bi = eiaBase(), nt = el('div', 'gm-note'); nt.style.padding = '8px 10px'; nt.textContent = TX('sp_note', bi == null ? null : EIA_Q[bi]); sd.appendChild(nt);
-    var a = el('a', null, 'EIA · Short-Term Energy Outlook'); a.href = EIA_SRC; a.target = '_blank'; a.rel = 'noopener'; a.style.cssText = 'display:block;padding:0 10px 10px;color:var(--accent);text-decoration:none;font-size:11.5px'; sd.appendChild(a);
+    var a = el('a', null, 'EIA · Short-Term Energy Outlook'); a.href = EIA_SRC; a.target = '_blank'; a.rel = 'noopener'; a.style.cssText = 'display:block;padding:8px 10px 10px;color:var(--accent);text-decoration:none;font-size:11.5px'; sd.appendChild(a);
   }
   w.__draw = paint; if (F.canvases().indexOf(w) < 0) F.canvases().push(w);
   paint(); side();
@@ -840,9 +837,6 @@ function drawSat(){
   });
 }
 function satGallery(w, sites, d){
-  var head = el('div', 'sat-head');
-  head.appendChild(el('div', 'sat-lead', TX('sat_lead')));
-  w.appendChild(head);
   var grid = el('div', 'sat-grid'); w.appendChild(grid);
   sites.forEach(function(s){
     var imgs = s.imgs || [], last = imgs[imgs.length - 1], card = el('button', 'sat-card' + (last ? '' : ' none'));
@@ -857,7 +851,6 @@ function satGallery(w, sites, d){
     if (last) card.onclick = function(){ SATV.site = s.id; SATV.then = null; SATV.k = 1; SATV.x = SATV.y = 0; drawSat() };
     grid.appendChild(card);
   });
-  var nt = el('div', 'note sat-note'); nt.textContent = TX('sat_note'); w.appendChild(nt);
   var src = el('div', 'note'); src.textContent = (d.src || 'Contains modified Copernicus Sentinel data') + (d.updated ? ' · ' + TX('sat_upd', satDate(d.updated.slice(0, 10))) : ''); w.appendChild(src);
 }
 function satDetail(w, s, sites, d){
@@ -1024,20 +1017,20 @@ function ecoValues(){
   var k = M.eco;
   if (k === 'MKT') {
     var v = {}; Object.keys(IDX_ISO).forEach(function(id){ var q = T.Q[id]; if (q && q.change != null) v[IDX_ISO[id]] = q.change });
-    return Promise.resolve({v: v, note: TX('gm_eco_mkt_note')});
+    return Promise.resolve({v: v});
   }
   if (k === 'CB' || k === 'Y10') return F.page('rates.json', 600).then(function(d){
     var v = {};
     if (k === 'CB') (d.cb || []).forEach(function(c){ var iso = ISO2[c.c]; if (c.c === 'XM' || c.c === 'EA' || c.c === 'EU') EURO.forEach(function(e){ if (v[e] == null) v[e] = c.rate }); else if (iso) v[iso] = c.rate });
     else Object.keys(d.curves || {}).forEach(function(c){ var cv = d.curves[c], i = cv.t.indexOf('10Y'), iso = ISO2[c]; if (i >= 0 && iso) v[iso] = cv.y[i] });
-    return {v: v, note: TX(k === 'CB' ? 'gm_eco_cb_note' : 'gm_eco_y10_note')};
+    return {v: v};
   });
   return F.page('macro.json', 3600).then(function(d){
     var v = {}, y = new Date().getUTCFullYear(), yi = (d.years || []).indexOf(y);
     var m = d.map && d.map[k];
     if (m) Object.keys(m).forEach(function(iso){ v[iso] = m[iso] });
     else (d.rows || []).forEach(function(r){ var a = (r.v || {})[k]; if (a && a[yi] != null && r.c.length === 3 && !/^WEO|^ADV|^OEM|^EURO/.test(r.c)) v[r.c] = a[yi] });
-    return {v: v, note: TX('gm_eco_imf_note', d.map && d.map.year || y)};
+    return {v: v};
   });
 }
 function ecoColor(iso){
@@ -1048,7 +1041,7 @@ function ecoColor(iso){
 }
 function loadEco(){
   var key = M.eco;
-  ecoValues().then(function(r){ if (key !== M.eco) return; eco.vals = r.v; eco.note = r.note; renderSide(); redraw() })
+  ecoValues().then(function(r){ if (key !== M.eco) return; eco.vals = r.v; eco.note = ''; renderSide(); redraw() })
     .catch(function(e){ eco.vals = {}; eco.note = TX('load_fail') + e.message; renderSide(); redraw() });
 }
 
@@ -1325,7 +1318,6 @@ function renderOverlay(){
       if (id === 'plants') return add(LAYERS[id].color, TX('gm_l_plants'));
       add(LAYERS[id].color, TX('gm_l_' + id));
     });
-    if (act.indexOf('quakes') >= 0) L.appendChild(el('div', 'gm-note', TX('gm_quake_leg')));
   }
   L.style.display = L.childNodes.length ? '' : 'none';
 }
@@ -1508,7 +1500,6 @@ function sideMap(){
     side.appendChild(sh(TX(gr[1])));
     ids.forEach(function(id){ side.appendChild(layerRow(id)); var fc = catChips(id); if (fc) side.appendChild(fc) });
   });
-  side.appendChild(el('div', 'note', TX('gm_map_note')));
 }
 function optRows(){
   var o = TABS[M.tab].opt || [];
@@ -1539,7 +1530,6 @@ function sideStorm(){
     side.appendChild(b);
   });
   optRows();
-  side.appendChild(el('div', 'note', TX('gm_storm_note')));
 }
 function sideShip(){
   side.appendChild(sh(TX('gm_choke_t'), M.status.choke === 'loading' ? '…' : TX('gm_choke_cols')));
@@ -1557,7 +1547,6 @@ function sideShip(){
   worldBlock();
   shipBlock();
   optRows();
-  side.appendChild(el('div', 'note', TX('gm_ship_note')));
 }
 function worldBlock(){
   if (active().indexOf('world') < 0) return;
@@ -1573,7 +1562,7 @@ function worldBlock(){
     r.appendChild(el('span', 'nm', TX('gm_ship_' + k))); r.appendChild(el('span', 'num', fmt(cnt[k].all, 0))); r.appendChild(el('span', 'num', fmt(cnt[k].go, 0)));
     side.appendChild(r);
   });
-  if (d.updated) side.appendChild(el('div', 'note', TX('gm_ships_at', T.hm(d.updated)) + ' · ' + TX('gm_world_every')));
+  if (d.updated) side.appendChild(el('div', 'note', TX('gm_ships_at', T.hm(d.updated))));
   var fly = el('div', 'gm-chips');
   [['gm_fly_channel', 1.3, 50.6, 16], ['gm_fly_hormuz', 56.3, 26.4, 16], ['gm_fly_redsea', 38.5, 20.5, 5], ['gm_fly_sing', 103.8, 1.6, 22],
    ['gm_fly_bosp', 29.0, 41.0, 36], ['gm_fly_gulfmex', -91, 27.5, 5]].forEach(function(x){
@@ -1634,7 +1623,6 @@ function sideWetr(){
     side.appendChild(b);
   });
   optRows();
-  side.appendChild(el('div', 'note', TX('gm_wx_note')));
 }
 function sideEco(){
   var chips = el('div', 'gm-chips');

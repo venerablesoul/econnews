@@ -145,7 +145,7 @@ function render(){
   $('gex-title').textContent = TX('gex_t_' + ox.tab, ox.sym);
   $('gex-sub').textContent = '';
   symBar(box);
-  if (ALL.indexOf(ox.sym) < 0) { box.appendChild(el('div', 'empty', TX('gex_which', MAIN.join(', '), STOCKS.slice(0, 8).join(', ')))); return }
+  if (ALL.indexOf(ox.sym) < 0) return;
   var seq = ++ox.seq;
   F.loading(box);
   var want = ox.tab === 'GEXH' ? Promise.all([load(ox.sym), load(ox.sym, true)]) : load(ox.sym).then(function(d){ return [d, null] });
@@ -175,8 +175,6 @@ function stat(box, pairs){
   pairs.forEach(function(x){ if (!x) return; var s = el('span', null, x[0] + ': '); s.appendChild(el('b', x[2] || null, x[1])); if (x[3]) s.title = x[3]; st.appendChild(s) });
   box.appendChild(st); return st;
 }
-function note(box, text){ box.appendChild(el('div', 'note', text)) }
-function regime(d){ var g = d.tot && d.tot.gex; return g == null ? null : g >= 0 ? TX('gex_pos') : TX('gex_neg') }
 
 /* ======================= GEX: exposure by strike ======================= */
 var MEAS = [['cp', 'gex_m_cp'], ['net', 'gex_m_net'], ['front', 'gex_m_front'], ['vanna', 'gex_m_vanna'], ['charm', 'gex_m_charm'], ['oi', 'gex_m_oi']];
@@ -189,7 +187,6 @@ function drawGex(box, d){
   box.appendChild(f);
   var wrap = el('div', 'cv gx-cv'); box.appendChild(wrap);
   bars(wrap, d);
-  note(box, (regime(d) || '') + ' ' + TX('gex_note'));
 }
 function series(d){
   var m = ox.measure, k = d.k || [];
@@ -250,20 +247,20 @@ function bars(wrap, d){
 /* ======================= LVL: levels and the expected move ======================= */
 function drawLvl(box, d){
   var S = d.px, lv = d.levels || {}, em = d.em || {}, K = C();
-  var t = F.table([{t: TX('gex_level'), l: true}, {t: TX('gex_value')}, {t: TX('gex_dist')}, {t: TX('gex_what'), l: true}]);
-  var row = function(name, v, what, cl){ var tr = el('tr'); tr.appendChild(F.td(name, 'l')); tr.appendChild(F.td(px(v, S), cl || null)); tr.appendChild(F.td(dist(v, S), v == null ? null : cls(v - S))); var w = F.td(what, 'l'); w.style.whiteSpace = 'normal'; w.style.color = 'var(--muted)'; tr.appendChild(w); t.body.appendChild(tr) };
-  row(TX('gex_spot'), S, '');
-  row(TX('gex_flip'), lv.zero, TX('gex_flip_t'));
-  row(TX('gex_cwall'), lv.cwall, TX('gex_cwall_t'), 'up');
-  row(TX('gex_pwall'), lv.pwall, TX('gex_pwall_t'), 'down');
-  row(TX('gex_maxpos'), lv.pos, TX('gex_maxpos_t'));
-  row(TX('gex_maxneg'), lv.neg, TX('gex_maxneg_t'));
-  row(TX('gex_pain'), lv.pain, TX('gex_pain_t', F.dmy(lv.pain_d)));
-  if (em.d1) { row(TX('gex_em_lo'), S - em.d1, TX('gex_em_t', fmt(em.d1_pct, 2), ivp(em.iv30))); row(TX('gex_em_hi'), S + em.d1, '') }
-  if (em.w1) { row(TX('gex_emw_lo'), S - em.w1, ''); row(TX('gex_emw_hi'), S + em.w1, '') }
-  if (em.straddle) row(TX('gex_straddle', F.dmy(em.front)), S + em.straddle, TX('gex_straddle_t', px(em.straddle, S), fmt(em.straddle_pct, 2)));
+  var t = F.table([{t: TX('gex_level'), l: true}, {t: TX('gex_value')}, {t: TX('gex_dist')}]);
+  var row = function(name, v, cl){ var tr = el('tr'); tr.appendChild(F.td(name, 'l')); tr.appendChild(F.td(px(v, S), cl || null)); tr.appendChild(F.td(dist(v, S), v == null ? null : cls(v - S))); t.body.appendChild(tr) };
+  row(TX('gex_spot'), S);
+  row(TX('gex_flip'), lv.zero);
+  row(TX('gex_cwall'), lv.cwall, 'up');
+  row(TX('gex_pwall'), lv.pwall, 'down');
+  row(TX('gex_maxpos'), lv.pos);
+  row(TX('gex_maxneg'), lv.neg);
+  row(TX('gex_pain') + (lv.pain_d ? ' · ' + F.dmy(lv.pain_d) : ''), lv.pain);
+  if (em.d1) { row(TX('gex_em_lo'), S - em.d1); row(TX('gex_em_hi'), S + em.d1) }
+  if (em.w1) { row(TX('gex_emw_lo'), S - em.w1); row(TX('gex_emw_hi'), S + em.w1) }
+  if (em.straddle) row(TX('gex_straddle', F.dmy(em.front)), S + em.straddle);
   var vix = d.s === 'SPX' && T.Q.VIX && T.Q.VIX.value, vol = vix || d.dvol;
-  if (vol) { var sd = S * vol / 100 / Math.sqrt(d.kind === 'crypto' ? 365 : 252); row(TX(vix ? 'gex_vix' : 'gex_dvol', fmt(vol, 1)), S + sd, TX('gex_vix_t', '±' + px(sd, S), px(S - sd, S))) }
+  if (vol) { var sd = S * vol / 100 / Math.sqrt(d.kind === 'crypto' ? 365 : 252); row(TX(vix ? 'gex_vix' : 'gex_dvol', fmt(vol, 1)), S + sd) }
   var sc = el('div', 'gx-tbl'); sc.appendChild(t.t); box.appendChild(sc);
   if (chartSym(d.s)) {
     var a = el('div', 'actions');
@@ -274,7 +271,6 @@ function drawLvl(box, d){
   var p = d.prof || {};
   plot(wrap, {title: TX('gex_prof'), lines: [{x: p.x || [], y: p.y || [], color: K.acc, name: TX('gex_total'), tfmt: usd}], zero: true, yfmt: usd, xfmt: function(v){ return px(v, S) },
     vl: [{x: S, color: K.text, label: TX('gex_spot'), dash: [2, 3]}, {x: lv.zero, color: K.acc, label: TX('gex_flip')}]});
-  note(box, TX('gex_lvl_note'));
 }
 function chartSym(s){ return s === 'NDX' ? null : {SPX: 'S&P', BTC: 'BTC', ETH: 'ETH'}[s] || s }
 
@@ -310,7 +306,6 @@ function drawVols(box, d){
     plot(w3, {title: TX('gex_dvol_t'), lines: [{x: h.map(function(r){ return Date.parse(r[0] + 'Z') }), y: h.map(function(r){ return r[1] }), color: K.violet}],
       yfmt: function(v){ return fmt(v, 0) }, xfmt: function(v){ return new Date(v).toLocaleDateString(I.date, {day: 'numeric', month: 'short'}) }});
   }
-  note(box, TX('gex_vols_note'));
 }
 
 function surface(wrap, zs, o){
@@ -429,7 +424,6 @@ function drawGrk(box, d){
     var sc = el('div', 'gx-tbl'); sc.appendChild(t.t); box.appendChild(sc);
     var me = t.body.querySelector('tr.me'); if (me) setTimeout(function(){ sc.scrollTop = Math.max(0, me.offsetTop - sc.clientHeight / 2) }, 0);
   }
-  note(box, TX('grk_note'));
 }
 
 /* ======================= GEXH: history ======================= */
@@ -461,7 +455,6 @@ function drawHist(box, d, h){
       {x: dd.map(function(r){ return Date.parse(r.d) }), y: dd.map(function(r){ return r.pw }), color: alpha(K.down, 0.7), name: TX('gex_pwall'), width: 1}],
       yfmt: function(v){ return px(v, d.px) }, xfmt: function(v){ return new Date(v).toLocaleDateString(I.date, {day: 'numeric', month: 'short', timeZone: 'UTC'}) }});
   }
-  note(box, TX('gex_hist_note'));
 }
 function intervalMap(wrap, pts, d){
   keep(wrap, function(){

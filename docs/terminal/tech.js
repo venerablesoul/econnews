@@ -231,7 +231,7 @@ function drawTech(box, h){
     OPTX.levels(sym).then(function(G){
       if (sym !== tc.sym || !document.body.contains(wrap)) return;
       var lastP = A.c[A.c.length - 1], far = !!(G && G.px && lastP && Math.abs(G.px / lastP - 1) > 0.06);
-      if (!G || far) { var nt = box.querySelector('.tc-gexnote') || el('div', 'note tc-gexnote'); nt.textContent = far ? TX('ta_gex_far', G.sym) : TX('ta_gex_none', OPTX.ALL.filter(function(s){ return s !== 'NDX' }).join(', ')); box.appendChild(nt); return }
+      if (!G || far) { var nt = box.querySelector('.tc-gexnote') || el('div', 'note tc-gexnote'); nt.textContent = far ? TX('ta_gex_far', G.sym) : TX('ta_gex_none'); box.appendChild(nt); return }
       A.gex = G; paintChart(wrap, h, A);
     });
   }
@@ -421,7 +421,6 @@ function summary(box, h, A){
     var d2 = el('div'); d2.appendChild(el('div', 'note', TX('pat_note'))); d2.appendChild(tb2.t); wrap2.appendChild(d2);
   }
   if (wrap2.childNodes.length) box.appendChild(wrap2);
-  box.appendChild(el('div', 'note', TX('ta_disclaimer')));
 }
 
 /* ======================= VAP: volume at price ======================= */
@@ -464,7 +463,6 @@ function drawVap(box, h){
     g.strokeStyle = '#e6eaf0'; g.beginPath(); g.moveTo(L, yl); g.lineTo(W - R, yl); g.stroke(); g.setLineDash([]); g.fillStyle = '#e6eaf0'; g.fillText(TX('vap_last'), W - R - 40, yl + 8);
   };
   wrap.__draw = paint; if (F.canvases().indexOf(wrap) < 0) F.canvases().push(wrap); paint();
-  box.appendChild(el('div', 'note', TX('vap_note')));
 }
 
 /* ======================= TSM / AQR: the trading day by hour ======================= */
@@ -494,7 +492,6 @@ function drawTsm(box, h){
     tb.body.appendChild(tr);
   });
   box.appendChild(tb.t);
-  box.appendChild(el('div', 'note', TX('tsm_note')));
 }
 
 /* ======================= QR: time & sales ======================= */
@@ -516,7 +513,7 @@ function drawQr(box){
   if (!coin || qrBars[coin]) {
     return load('1d').then(function(h){
       clear(box); symForm(box);
-      box.appendChild(el('div', 'note', TX(coin ? 'qr_nofeed_note' : 'qr_bars_note')));
+      if (coin) box.appendChild(el('div', 'note', TX('qr_nofeed_note')));
       var tb = table(cols(TX('qr_bar_cols'), [0])), dgt = h.c[h.c.length - 1] >= 1000 ? 0 : 2;
       for (var i = h.c.length - 1; i >= 0 && i >= h.c.length - 120; i--) {
         var tr = el('tr'); tr.appendChild(td(tlabel(h.t[i], true), 'l')); tr.appendChild(td(fmt(h.c[i], dgt), 'num ' + (i ? cls(h.c[i] - h.c[i - 1]) : ''))); tr.appendChild(td(fmt(h.v[i] || 0, 0), 'num')); tb.body.appendChild(tr);
@@ -537,7 +534,7 @@ function drawQr(box){
       tr.appendChild(td(T.fmt(+x.price * +x.qty, 0), 'num')); tr.appendChild(td(TX(x.isBuyerMaker ? 'qr_sell' : 'qr_buy'), 'num ' + (x.isBuyerMaker ? 'down' : 'up')));
       tb.body.appendChild(tr);
     });
-    box.appendChild(tb.t); box.appendChild(el('div', 'note', TX('qr_note')));
+    box.appendChild(tb.t);
     box.scrollTop = keep;
     qrTimer = setTimeout(function(){ if (tc.tab === 'QR' && F.visible('p-tech') && !document.hidden) drawQr(box) }, 4000);
   }).catch(function(){
@@ -570,7 +567,7 @@ function drawTra(box, h){
     box.appendChild(st);
     var wrap = el('div', 'cv'); box.appendChild(wrap);
     F.drawLines(wrap, [{name: TX('tra_total_l'), color: '#e0b23c', t: h.t, v: tr}, {name: TX('tra_price_l'), color: '#6ea8ff', t: h.t, v: c}], {pct: true, intraday: false});
-    box.appendChild(el('div', 'note', TX(ev.length ? 'tra_note' : F.isStock(tc.sym) ? 'tra_nodiv' : 'tra_index')));
+    if (!ev.length && F.isStock(tc.sym)) box.appendChild(el('div', 'note', TX('tra_nodiv')));
   });
 }
 
@@ -614,7 +611,7 @@ function drawTray(box){
     });
     box.appendChild(tb.t);
     var bad = rows.filter(function(r){ return !r.r }).map(function(r){ return r.s });
-    box.appendChild(el('div', 'note', TX('tray_note') + (bad.length ? ' ' + TX('not_loaded') + bad.join(', ') : '')));
+    if (bad.length) box.appendChild(el('div', 'note', TX('part_fail') + bad.join(', ')));
   }).catch(function(e){ note.remove(); F.errBox(box, e) });
 }
 function perf(syms){
@@ -659,7 +656,6 @@ F.DES_TABS.GE = function(box, d){
     var tt = pts.map(function(p){ return p.t });
     F.drawLines(wrap, [{name: 'P/E', color: '#e0b23c', t: tt, v: vals}, {name: TX('ge_avg'), color: '#8b95a7', t: tt, v: vals.map(function(){ return avg })},
       {name: '+1σ', color: '#4b5563', t: tt, v: vals.map(function(){ return avg + sd }), dash: [4, 4]}, {name: '−1σ', color: '#4b5563', t: tt, v: vals.map(function(){ return avg - sd }), dash: [4, 4]}], {legend: true});
-    box.appendChild(el('div', 'note', TX('ge_note')));
   }).catch(function(e){ if (!box.contains(note)) return; note.remove(); F.errBox(box, e) });
 };
 F.DES_TABS.CACS = function(box, d){
@@ -683,12 +679,10 @@ F.DES_TABS.CACS = function(box, d){
     grp[1].forEach(function(e){ var tr = el('tr'); tr.appendChild(td(dmy(e.d), 'l')); tr.appendChild(td(e.k, 'l tkc')); var c = td('', 'l'); if (e.u && /^https?:/.test(e.u)) { var a = el('a', null, e.x || e.k); a.href = e.u; a.target = '_blank'; a.rel = 'noopener'; c.appendChild(a) } else c.textContent = e.x; tr.appendChild(c); tb.body.appendChild(tr) });
     box.appendChild(tb.t);
   });
-  box.appendChild(el('div', 'note', TX('cacs_note')));
 };
 var RATING_RX = /moody|fitch|s&p global ratings|standard & poor|credit rating|rating(s)? (cut|downgrade|upgrade|affirm)|outlook (to|revised)|investment[- ]grade|junk|kroll|dbrs|рейтинг/i;
 F.DES_TABS.CRPR = function(box, d){
   var items = (d.cn || []).filter(function(n){ return RATING_RX.test((n.en || '') + ' ' + (n.h || '')) });
-  box.appendChild(el('div', 'note', TX('crpr_note')));
   if (!items.length) box.appendChild(el('div', 'empty', TX('crpr_none')));
   else {
     var ul = el('ul', 'news');

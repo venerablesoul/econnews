@@ -86,7 +86,6 @@ function drawMov(box){
       d.appendChild(tb.t); grid.appendChild(d);
     });
     box.appendChild(grid);
-    box.appendChild(el('div', 'note', TX(m.exact ? 'mov_note_ru' : 'mov_note_us')));
   }).catch(function(e){ F.errBox(box, e) });
 }
 
@@ -121,7 +120,6 @@ function drawMost(box){
       tr.onclick = function(){ openRow(r.s) }; tb.body.appendChild(tr);
     });
     if (!rows.length) box.appendChild(el('div', 'empty', TX('nothing'))); else box.appendChild(tb.t);
-    box.appendChild(el('div', 'note', TX('most_note')));
   }).catch(function(e){ F.errBox(box, e) });
 }
 function drawMostRu(box, d, idxRows){
@@ -135,7 +133,6 @@ function drawMostRu(box, d, idxRows){
     tr.onclick = function(){ F.openDes('MOEX:' + r.s, 'DES') }; tb.body.appendChild(tr);
   });
   box.appendChild(tb.t);
-  box.appendChild(el('div', 'note', TX('most_note_ru')));
 }
 
 /* ---------- MRR: members ranked by return ---------- */
@@ -157,7 +154,6 @@ function drawMrr(box){
       tr.onclick = function(){ openRow(r.s) }; tb.body.appendChild(tr);
     });
     box.appendChild(tb.t);
-    box.appendChild(el('div', 'note', TX(mon.reg === 'RU' ? 'mrr_note_ru' : 'mrr_note_us')));
   }).catch(function(e){ F.errBox(box, e) });
 }
 
@@ -186,7 +182,6 @@ function drawMemb(box){
       tr.onclick = function(){ openRow(r.s) }; tb.body.appendChild(tr);
     });
     box.appendChild(tb.t);
-    box.appendChild(el('div', 'note', TX(m.exact ? 'memb_note_ru' : 'memb_note_us')));
   }).catch(function(e){ F.errBox(box, e) });
 }
 
@@ -216,7 +211,6 @@ function drawWpe(box){
       tr.onclick = function(){ T.runCommand('TECH ' + x.s) }; tb.body.appendChild(tr);
     });
     box.appendChild(tb.t);
-    box.appendChild(el('div', 'note', TX('wpe_note')));
   }).catch(function(e){ F.errBox(box, e) });
 }
 
@@ -257,7 +251,6 @@ function drawBi(box){
       }
     });
     box.appendChild(tb.t);
-    box.appendChild(el('div', 'note', TX('bi_note')));
   }).catch(function(e){ F.errBox(box, e) });
 }
 
@@ -299,7 +292,6 @@ function drawFpc(box){
       tr.onclick = function(){ T.runCommand('TECH ' + r.s) }; tb.body.appendChild(tr);
     });
     box.appendChild(tb.t);
-    box.appendChild(el('div', 'note', TX('fpc_note')));
   }).catch(function(e){ note.remove(); F.errBox(box, e) });
 }
 function perfRows(syms){
@@ -438,7 +430,6 @@ function drawCdr(box){
     return tr;
   });
   box.appendChild(tb.t);
-  box.appendChild(el('div', 'note', TX('cdr_note')));
 }
 function toMsk(tz, hm){
   var now = new Date(), p = localParts(tz, now), offs = (localParts('Europe/Moscow', now).min - p.min);
@@ -492,7 +483,6 @@ F.GC_TABS.WB = function(box, d){
     var t2 = document.createElementNS(NS, 'text'); t2.setAttribute('x', 46 + w); t2.setAttribute('y', y + 14); t2.setAttribute('fill', '#e6eaf0'); t2.setAttribute('font-size', '11'); t2.textContent = num(r.y10, 2) + '%'; svg.appendChild(t2);
   });
   var blk = F.h4(box, TX('wb_bars')); blk.appendChild(svg);
-  box.appendChild(el('div', 'note', TX('wb_note')));
 };
 var MM_OF = {US: ['SOFR', 'EFFR', 'OBFR'], EA: ['ESTR'], DE: ['ESTR'], FR: ['ESTR'], IT: ['ESTR'], UK: ['SONIA'], RU: ['RUONIA', 'RUSFAR'], JP: ['TONA'], CH: ['SARON'], CA: ['CORRA'], AU: ['AONIA']};
 var CB_OF = {US: 'US', DE: 'XM', FR: 'XM', IT: 'XM', EA: 'XM', UK: 'GB', GB: 'GB', JP: 'JP', RU: 'RU', CA: 'CA', AU: 'AU', CH: 'CH', CN: 'CN', IN: 'IN', BR: 'BR', TR: 'TR'};
@@ -555,7 +545,6 @@ F.GC_TABS.MMR = function(box, d){
     tb.body.appendChild(tr);
   });
   box.appendChild(tb.t);
-  box.appendChild(el('div', 'note', TX('mmr_note')));
 };
 var srch = {type: 'Bill', q: ''};
 F.GC_TABS.SRCH = function(box){
@@ -587,7 +576,6 @@ F.GC_TABS.SRCH = function(box){
       tb.body.appendChild(tr);
     });
     if (!list.length) out.appendChild(el('div', 'empty', TX('nothing'))); else out.appendChild(tb.t);
-    out.appendChild(el('div', 'note', TX('srch_note')));
   };
   f.onsubmit = function(e){ e.preventDefault(); srch.q = inp.value.trim().toUpperCase(); paint() };
   inp.oninput = function(){ srch.q = inp.value.trim().toUpperCase(); paint() };

@@ -130,8 +130,8 @@ def run():
         wait_text(page, "#tech-body", "does not answer from your network")
         check("QR: no trade feed at all — the day's bars instead of an error", page.locator("#tech-body tbody tr").count() >= 10, page.inner_text("#tech-body")[:300])
         cmd(page, "QR AAPL")
-        wait_text(page, "#tech-body", "no free tick-by-tick")
-        check("QR: stocks — the day's bars and an honest note", page.locator("#tech-body tbody tr").count() >= 10)
+        page.wait_for_function("document.querySelectorAll('#tech-body tbody tr').length >= 10 && !document.querySelector('#tech-body .note')", timeout=10000)
+        check("QR: stocks — the day's bars, no description", page.locator("#tech-body tbody tr").count() >= 10 and page.locator("#tech-body .note").count() == 0)
         cmd(page, "TRA AAPL")
         wait_text(page, "#tech-body", "Total return")
         tra = page.inner_text("#tech-body .stat")
@@ -206,7 +206,7 @@ def run():
         check("CDR: 18 exchanges, NYSE holidays by rule, others via the server", page.locator("#mon-body tbody tr").count() == 18 and ("Thanksgiving" in cdr or "Christmas" in cdr), cdr[:500])
         shot(page, "f05_cdr")
         cmd(page, "BAS")
-        wait_text(page, "#mon-body", "broker")
+        wait_text(page, "#mon-body", "No free data source")
         check("BAS: explained as not available", "NOT AVAILABLE" in page.inner_text("#p-mon .ph"))
 
         # ---------------- rates panel ----------------

@@ -787,7 +787,6 @@ function desOmon(box, d){
     [e.c_vol, e.p_vol, e.c_oi, e.p_oi].forEach(function(v){ tr.appendChild(td(fmt(v, 0), 'num')) }); et.body.appendChild(tr) });
   box.appendChild(et.t);
   if ((o.top_oi || []).length) box.appendChild(el('div', 'note', TX('o_top') + o.top_oi.slice(0, 8).map(function(x){ return dmShort(x[0]) + ' $' + fmt(x[1], x[1] % 1 ? 1 : 0) + ' ' + (x[2] === 'C' ? 'call' : 'put') + ' ' + fmt(x[3], 0) }).join(' · ')));
-  box.appendChild(el('div', 'note', TX('o_note')));
 }
 var RV_COLS = ['s', 'n', 'mcap', 'pe', 'fpe', 'ps', 'pb', 'dy', 'revg', 'epsg', 'gm', 'nm', 'roe', 'r52'];
 function desRv(box, d){
@@ -807,7 +806,6 @@ function desRv(box, d){
   RV_COLS.slice(2).forEach(function(k){ fr.appendChild(cellOf(rv.median || {}, k)) }); foot.appendChild(fr); tb.t.appendChild(foot);
   tb.t.onclick = function(e){ var tr = e.target.closest('tr.row'); if (tr && tr.dataset.s !== d.s) openDes(tr.dataset.s, 'RV') };
   box.appendChild(tb.t);
-  box.appendChild(el('div', 'note', TX('rv_note')));
 }
 function desCf(box, d){
   var list = (d.co && d.co.filings) || d.cf || [];
@@ -853,7 +851,6 @@ function desFa(box, d){
   box.appendChild(t);
   if (fin) {
     var rows = (des.faMode === 'q' ? fin.quarterly : fin.annual) || [];
-    box.appendChild(el('div', 'note', TX('fa_sec_note')));
     var chart = svgBars(rows.slice(0, 8).reverse().map(function(r){ return {label: des.faMode === 'q' ? dmShort(r.end) : r.end.slice(0, 4), values: [r.rev, r.ni], fmt: function(v, k){ return TX(k ? 'profit' : 'revenue_') + money(v) }} }),
       ['rev', 'ni'], ['#6ea8ff', function(v){ return v >= 0 ? '#2fbf71' : '#ef5350' }], 140);
     var cw = el('div', 'blk'); var lg = el('div', 'legend'); [['#6ea8ff', TX('revenue')], ['#2fbf71', TX('net_income')]].forEach(function(x){ var s = el('span'); var i = el('i'); i.style.background = x[0]; s.appendChild(i); s.appendChild(document.createTextNode(x[1])); lg.appendChild(s) });
@@ -869,7 +866,6 @@ function desFa(box, d){
     box.appendChild(tb.t);
   } else {
     var fs = d.faSeries || {}, rows2 = (des.faMode === 'q' ? fs.quarterly : fs.annual) || [];
-    box.appendChild(el('div', 'note', TX('fa_fh_note', d.s)));
     if (!rows2.length) { box.appendChild(el('div', 'empty', TX('fa_none'))); return }
     var tb2 = table(cols(TX('fa_fh_cols')));
     rows2.forEach(function(r){
@@ -995,7 +991,6 @@ function desHds(box, d){
     }
   }
   if (h || sh) h4(box, TX('h_trades'));
-  box.appendChild(el('div', 'note', TX('hds_note')));
   var rows = d.ins || [];
   if (!rows.length) { box.appendChild(el('div', 'empty', TX('hds_none'))); return }
   var tb = table(cols(TX('hds_cols'), [1]));
@@ -1422,7 +1417,6 @@ function drawGc(box, d){
   var single = sel.length === 1 ? curves[sel[0]] : null;
   var draw = function(){ drawCurves(wrap, sel.map(function(c){ return {c: c, cv: curves[c]} }), single) };
   wrap.__draw = draw; if (canvases.indexOf(wrap) < 0) canvases.push(wrap); draw();
-  if (single) box.appendChild(el('div', 'note', TX('gc_note', dmy(single.date), single.md)));
   var labels = [];
   sel.forEach(function(c){ curves[c].t.forEach(function(t, i){ if (!labels.some(function(x){ return x[0] === t })) labels.push([t, curves[c].x[i]]) }) });
   labels.sort(function(a, b){ return a[1] - b[1] });
@@ -1496,7 +1490,6 @@ function drawCb(box, d){
     tb.body.appendChild(tr);
   });
   box.appendChild(tb.t);
-  box.appendChild(el('div', 'note', TX('cb_note')));
 }
 function drawWirp(box, d){
   clear(box);
@@ -1520,7 +1513,6 @@ function drawWirp(box, d){
     tr.appendChild(cell); tb.body.appendChild(tr);
   });
   box.appendChild(tb.t);
-  box.appendChild(el('div', 'note', TX('wirp_note')));
 }
 GC_TABS.GC = drawGc; GC_TABS.CB = drawCb; GC_TABS.WIRP = drawWirp;
 RENDER['p-gc'] = function(){ if (!$('gc-body').querySelector('table,svg')) renderGc() };
@@ -1580,7 +1572,6 @@ function drawEcst(box){
       var t2 = table([{t: TX('ecst_ind'), l: true}, {t: String(mp.year || y)}]);
       Object.keys(d.ind || {}).forEach(function(k){ var x = mp[k] && mp[k][code]; if (x == null) return; var tr = el('tr'); tr.appendChild(td(I.ind(k, d.ind[k]), 'l')); tr.appendChild(td(fmt(x, 1), 'num')); t2.body.appendChild(tr) });
       box.appendChild(t2.t);
-      box.appendChild(el('div', 'note', TX('ecst_map_note')));
       return;
     }
     var v = function(r, k, i){ var a = (r.v || {})[k]; return a && a[i] != null ? a[i] : null };
@@ -1595,7 +1586,6 @@ function drawEcst(box){
     });
     tb2.t.onclick = function(e){ var tr = e.target.closest('tr.row'); if (tr) { ana.country = tr.dataset.c; drawEcst(box) } };
     box.appendChild(tb2.t);
-    box.appendChild(el('div', 'note', TX('ecst_note')));
   }).catch(function(){ clear(box).appendChild(el('div', 'empty', TX('ecst_wait'))) });
 }
 var FX_CUR = [['USD', null, 0], ['EUR', 'EUR/USD', 0], ['GBP', 'GBPUSD', 0], ['JPY', 'USDJPY', 1], ['CHF', 'USDCHF', 1], ['CNY', 'USDCNY', 1], ['RUB', 'USD/RUB', 1]];
@@ -1624,7 +1614,6 @@ function drawFxc(box){
     tb.body.appendChild(tr);
   });
   box.appendChild(tb.t);
-  box.appendChild(el('div', 'note', TX('fxc_note')));
 }
 function pearson(a, b){
   var n = a.length; if (n < 10) return null;
@@ -1695,7 +1684,7 @@ function drawCorrTable(box, series, m, bad){
     tb.body.appendChild(tr);
   });
   box.appendChild(tb.t);
-  box.appendChild(el('div', 'note', TX('corr_note') + (bad.length ? TX('not_loaded') + bad.join(', ') : '')));
+  if (bad.length) box.appendChild(el('div', 'note', TX('part_fail') + bad.join(', ')));
 }
 function drawOpt(box){
   $('ana-title').textContent = TX('opt_title');
@@ -1714,7 +1703,6 @@ function drawOpt(box){
     });
     tb.t.onclick = function(e){ var tr = e.target.closest('tr.row'); if (tr) openDes(tr.dataset.s, 'OMON') };
     box.appendChild(tb.t);
-    box.appendChild(el('div', 'note', TX('opt_note')));
   }).catch(function(){ clear(box).appendChild(el('div', 'empty', TX('opt_wait'))) });
 }
 function drawIpo(box){
@@ -1863,7 +1851,6 @@ var My = (function(){
       tb.body.appendChild(tr);
     });
     box.appendChild(tb.t);
-    box.appendChild(el('div', 'note', TX('w_note')));
   }
   function renderPort(box){
     var qty = el('input', 'n'); qty.placeholder = TX('qty'); qty.inputMode = 'decimal'; qty.dataset.k = 'port-q';
@@ -1990,7 +1977,7 @@ var My = (function(){
         tb.body.appendChild(tr);
       });
       box.appendChild(tb.t);
-    } else box.appendChild(el('div', 'empty', TX('pp_empty', money(PAPER_START))));
+    }
     if (paper.hist.length) {
       box.appendChild(el('div', 'sec', TX('pp_hist')));
       var th = table(cols(TX('pp_hcols')));
@@ -2003,7 +1990,6 @@ var My = (function(){
       });
       box.appendChild(th.t);
     }
-    box.appendChild(el('div', 'note', TX('pp_note')));
   }
   function paperTrade(sym, amount, sign){
     sym = upSym(sym); var a = String(amount || '').trim().replace(',', '.');

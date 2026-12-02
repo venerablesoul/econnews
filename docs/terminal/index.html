@@ -407,7 +407,6 @@ nav.tabs button.more{flex:.7;color:var(--accent)}
 .gm-leg b{color:var(--text);font-weight:500;display:block;margin-bottom:3px}
 .gm-grad{height:8px;width:180px;margin:2px 0}
 .gm-ends{display:flex!important;justify-content:space-between;width:180px;font-size:10px}
-.gm-note{color:var(--faint);font-size:10.5px;margin-top:2px}
 .gm-info{position:relative;padding:9px 26px 9px 10px;border-bottom:1px solid var(--line2);background:var(--raise);display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
 .gm-info b{color:var(--text);font-weight:600}
 .gm-info a{color:var(--accent);text-decoration:none;margin-top:3px}
@@ -479,7 +478,6 @@ nav.tabs{display:none}
 .fl-cv{flex:1;min-height:380px;cursor:grab;touch-action:pan-y;border-radius:6px;overflow:hidden}
 .fl-cv.grabbing{cursor:grabbing}
 .sat-wrap{padding:12px 14px 16px;display:flex;flex-direction:column;gap:10px;min-height:0}
-.sat-lead{color:var(--muted);font-size:12.5px;line-height:1.45;max-width:880px}
 .sat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .sat-card{all:unset;cursor:pointer;display:block;border-radius:10px;overflow:hidden;border:1px solid var(--line2);background:var(--raise);transition:transform .12s,border-color .12s}
 .sat-card:hover{border-color:var(--accent);transform:translateY(-1px)}
@@ -601,7 +599,7 @@ nav.tabs{display:none}
       <button class="chip" data-buy="1" data-i18n="trd_buys">BUYS</button>
       <input id="tq" data-i18n-ph="trd_ph" placeholder="ticker or name…" type="search">
     </div>
-    <div class="pb"><table class="trd" id="trd"></table><div class="note" id="trd-note"></div></div>
+    <div class="pb"><table class="trd" id="trd"></table></div>
   </section>
 
   <section class="panel" id="p-des">
@@ -719,13 +717,11 @@ nav.tabs{display:none}
     <div class="in">
       <p data-i18n-html="set_lang"></p>
       <div class="field" id="k-langs"></div>
-      <p style="margin-top:14px" data-i18n-html="set_data"></p>
-      <p id="k-tier" style="color:var(--text)"></p>
+      <p id="k-tier" style="margin-top:14px;color:var(--text)"></p>
       <p style="margin-top:14px" data-i18n-html="set_owner"></p>
       <div class="field"><input id="k-pass" type="password" data-i18n-ph="pass_ph" placeholder="owner password" autocomplete="current-password" spellcheck="false"><button class="btn solid" id="k-login" data-i18n="login">Log in</button></div>
       <div class="field"><button class="btn" id="k-logout" data-i18n="logout">Log out</button></div>
       <div class="msg" id="k-msg"></div>
-      <p style="margin-top:12px" data-i18n-html="set_crypto"></p>
     </div>
   </div>
 </div>
@@ -1420,7 +1416,6 @@ function renderTrades(){
   var t = $('trd'); t.innerHTML = '';
   var tr0 = data && data.trades;
   $('trd-upd').textContent = tr0 && tr0.checked ? TX('checked_at', hm(tr0.checked)) : '';
-  $('trd-note').textContent = TX(trdKind === 'congress' ? 'trd_note_c' : 'trd_note_i');
   if (!tr0) { t.appendChild(el('tr')).appendChild(el('td', 'note', TX('trd_wait'))); return }
   var q = trdQuery.toLowerCase();
   var items = (tr0[trdKind] || []).filter(function(x){
