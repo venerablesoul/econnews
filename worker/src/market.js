@@ -56,6 +56,7 @@ export function parseSymbol(raw) {
   if (COINS[s]) return { kind: "crypto", s, key: s };
   if (MKT_ALIAS[s]) return { kind: "mkt", s: MKT_ALIAS[s], key: MKT_ALIAS[s] };
   if (MKT[raw]) return { kind: "mkt", s: raw, key: raw };
+  if (/^\^[A-Z0-9.]{1,12}$/.test(s) || /^[A-Z0-9.]{1,12}=[FX]$/.test(s)) return { kind: "yf", s, key: s };
   m = /^(?:NASDAQ|NYSE|AMEX|NYSEARCA|ARCA|BATS):(.+)$/.exec(s);
   if (m) s = m[1];
   s = s.replace("-", ".").replace(/\s/g, "");
@@ -361,6 +362,7 @@ export async function getHistory(env, raw, range) {
     else if (p.kind === "moex") h = { ...(await moexHistory(p.s, range, false)), src: "moex" };
     else if (p.kind === "mkt" && p.s === "IMOEX") h = { ...(await moexHistory("IMOEX", range, true)), src: "moex" };
     else if (p.kind === "mkt") h = { ...(await yahooHistory(MKT[p.s][0], range)), name: MKT[p.s][1], name_ru: MKT[p.s][2], src: "yahoo" };
+    else if (p.kind === "yf") h = { ...(await yahooHistory(p.s, range)), src: "yahoo" };
     else h = { ...(await yahooHistory(p.s.replace(".", "-"), range)), src: "yahoo" };
     if (range === "ytd" && p.kind === "crypto") {
       const jan1 = Date.UTC(new Date().getUTCFullYear(), 0, 1) / 1000;

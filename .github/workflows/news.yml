@@ -83,6 +83,7 @@ jobs:
           MORNING_HOUR: "9"
           BRIEF_HOUR: "16"
           AISSTREAM_API_KEY: ${{ secrets.AISSTREAM_API_KEY }}
+          EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
           CALENDAR: "yes"
           CAL_COUNTRIES: "USD,EUR,CNY,GBP,JPY"
           REMIND_MINUTES: "60"

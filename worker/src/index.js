@@ -7,7 +7,7 @@ import { COMPANY_PARTS, getCompany, getCorr, getHistory, getIpos, getQuotes, mkt
 import { isNewCallback, newCallback, newCommand, watchReminders } from "./botcmd.js";
 import { L, aiSum, getLang, langButtons, langFromWord, newsField, norm, setLang, sourceName, t, tagName, tradeLabel, TRADE_TYPE } from "./i18n.js";
 import { checkAlerts, meApi } from "./user.js";
-import { geoProxy, getPerf } from "./extra.js";
+import { geoProxy, getPerf, getSearch } from "./extra.js";
 
 const STOCKS = ["SPY", "QQQ", "DIA", "IWM", "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA"];
 
@@ -52,6 +52,7 @@ export default {
       if (url.pathname === "/api/corr") return cors(await corrApi(env, url));
       if (url.pathname === "/api/live") return cors(await liveApi(env, url.searchParams.get("since")));
       if (url.pathname === "/api/geo") return cors(await geoProxy(url.searchParams.get("u")));
+      if (url.pathname === "/api/search") return cors(json(await getSearch(env, url.searchParams.get("q")), 200, { "Cache-Control": "public, max-age=3600" }));
       if (url.pathname === "/api/perf") return cors(json(await getPerf(env, (url.searchParams.get("s") || "").split(",")), 200, { "Cache-Control": "public, max-age=300" }));
       if (url.pathname === "/api/me") {
         return cors(json(await meApi(req, env, await whoIs(req, env), norm(url.searchParams.get("lang"))), 200, { "Cache-Control": "no-store" }));

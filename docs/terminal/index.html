@@ -326,6 +326,9 @@ table.tbl{width:100%;border-collapse:collapse}
 .cv{position:relative;flex:1;min-height:180px}
 .cv canvas{position:absolute;inset:0;width:100%;height:100%}
 .cv .legend{position:absolute;left:8px;top:6px;background:rgba(14,17,22,.8);padding:2px 8px;border-radius:6px}
+.pl-toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--raise);border:1px solid var(--line2);color:var(--text);padding:8px 14px;border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:.2s;z-index:90;max-width:90vw}
+.pl-toast.on{opacity:1;transform:translate(-50%,0)}
+.pl-toast.bad{border-color:rgba(239,83,80,.5);color:var(--down)}
 
 .tm{position:relative;flex:1;min-height:200px;overflow:hidden}
 .tm .tile{position:absolute;overflow:hidden;border:1px solid var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#fff;line-height:1.15;text-align:center;font-size:11px;border-radius:3px}
@@ -679,6 +682,30 @@ nav.tabs{display:none}
     <div class="ph"><span class="code" id="my-code">W</span><span class="ttl" data-i18n="p_my">MY</span><span class="sub" id="my-sub"></span></div>
     <div class="ptabs" id="my-tabs"><button data-t="W" data-i18n="w_tab" class="on">W · WATCHLIST</button><button data-t="PORT" data-i18n="port_tab">PORT · PORTFOLIO</button><button data-t="PAPR" data-i18n="papr_tab">PAPR · PRACTICE</button><button data-t="ALRT" data-i18n="alrt_tab">ALRT · ALERTS</button><span class="sp"></span></div>
     <div class="pb" id="my-body"></div>
+  </section>
+
+  <section class="panel" id="p-calc">
+    <div class="ph"><span class="code" id="calc-code">OVME</span><span class="ttl" data-i18n="p_calc">CALCULATORS</span><span class="sub" id="calc-sub"></span></div>
+    <div class="ptabs" id="calc-tabs"><button data-t="OVME" class="on" data-i18n="ovme_tab">OVME · OPTIONS</button><button data-t="YAS" data-i18n="yas_tab">YAS · BONDS</button><button data-t="FXCA" data-i18n="fxca_tab">FXCA · CONVERTER</button><button data-t="BETA" data-i18n="beta_tab">BETA · BETA</button><span class="sp"></span></div>
+    <div class="pb" id="calc-body"></div>
+  </section>
+
+  <section class="panel" id="p-nrg">
+    <div class="ph"><span class="code" id="nrg-code">NRG</span><span class="ttl" data-i18n="p_nrg">MACRO &amp; ENERGY</span><span class="sub" id="nrg-sub"></span></div>
+    <div class="ptabs" id="nrg-tabs"><button data-t="NRG" class="on" data-i18n="nrg_tab">NRG · OIL</button><button data-t="NGAS" data-i18n="ngas_tab">NGAS · GAS</button><button data-t="IFMO" data-i18n="ifmo_tab">IFMO · INFLATION</button><button data-t="WIRA" data-i18n="wira_tab">WIRA · RESERVES</button><span class="sp"></span></div>
+    <div class="pb" id="nrg-body"></div>
+  </section>
+
+  <section class="panel" id="p-glob">
+    <div class="ph"><span class="code" id="glob-code">WF</span><span class="ttl" data-i18n="p_glob">GLOBAL MONITORS</span><span class="sub" id="glob-sub"></span></div>
+    <div class="ptabs" id="glob-tabs"><button data-t="WF" class="on" data-i18n="wf_tab">WF · FUTURES</button><button data-t="GMM" data-i18n="gmm_tab">GMM · MARKETS</button><button data-t="WCR" data-i18n="wcr_tab">WCR · CURRENCIES</button><button data-t="WBG" data-i18n="wbg_tab">WBG · BIG MAC</button><span class="sp"></span></div>
+    <div class="pb" id="glob-body"></div>
+  </section>
+
+  <section class="panel" id="p-lab">
+    <div class="ph"><span class="code" id="lab-code">EQBT</span><span class="ttl" data-i18n="p_lab">ANALYSIS TOOLS</span><span class="sub" id="lab-sub"></span></div>
+    <div class="ptabs" id="lab-tabs"><button data-t="EQBT" class="on" data-i18n="eqbt_tab">EQBT · BACKTEST</button><button data-t="HS" data-i18n="hs_tab">HS · SPREAD</button><button data-t="GF" data-i18n="gf_tab">GF · FUNDAMENTALS</button><button data-t="TK" data-i18n="tk_tab">TK · LOOKUP</button><button data-t="LAST" data-i18n="last_tab">LAST · HISTORY</button><span class="sp"></span></div>
+    <div class="pb" id="lab-body"></div>
   </section>
 </main>
 
@@ -1644,5 +1671,6 @@ window.TERM = {
 <script src="map.js"></script>
 <script src="opt.js"></script>
 <script src="flow.js"></script>
+<script src="plus.js"></script>
 </body>
 </html>

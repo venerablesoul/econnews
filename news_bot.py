@@ -1583,7 +1583,8 @@ def update_extras(now, dry=False):
     for mod, label in (("company", "company files"), ("options", "option chains"), ("deribit", "crypto options"),
                        ("ais", "ships (AIS)"), ("chokepoints", "oil chokepoints (EIA)"), ("portwatch", "chokepoint transits (PortWatch)"),
                        ("sat", "satellite images of oil storage"), ("basemap", "map tiles"), ("macro", "macro"), ("moex", "MOEX"),
-                       ("ipo", "IPO"), ("wpe", "world valuations"), ("auctions", "Treasury auctions")):
+                       ("ipo", "IPO"), ("wpe", "world valuations"), ("auctions", "Treasury auctions"),
+                       ("bigmac", "Big Mac index"), ("reserves", "FX reserves"), ("energy", "energy (EIA)")):
         try:
             n = __import__(mod).build(now)
             if n:
@@ -1628,7 +1629,8 @@ def load_dotenv(path):
 DATA_PATHS = ("state.json", "docs/data.json", "docs/stocks.json", "docs/rates.json", "docs/fin", "docs/co", "docs/opt",
               "docs/options.json", "docs/macro.json", "docs/moex.json", "docs/ipo.json", "docs/wpe.json",
               "docs/auctions.json", "docs/gex", "docs/ships.json", "docs/chokepoints.json", "docs/ships_world.json",
-              "docs/ais_kinds.json", "docs/portwatch.json", "docs/pw_ports.json", "docs/sat.json", "docs/sat", "docs/base")
+              "docs/ais_kinds.json", "docs/portwatch.json", "docs/pw_ports.json", "docs/sat.json", "docs/sat", "docs/base",
+              "docs/bigmac.json", "docs/reserves.json", "docs/energy.json")
 DATA_BRANCH = "gh-pages"
 SITE_PATHS = ("docs", "state.json")
 _published = {}

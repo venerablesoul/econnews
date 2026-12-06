@@ -1037,6 +1037,27 @@ await test("/api/geo: only the listed sources, JSON passed through; /api/perf: r
   const a = perf.json.rows.find((x) => x.s === "AAPL");
   assert.ok(a && a.r && typeof a.r["1d"] === "number", JSON.stringify(a));
   assert.ok(perf.json.rows.find((x) => x.s === "ZZZZ!!").error);
+  const fut = await api("/api/perf?s=ES=F,EURUSD=X,^GSPC");
+  for (const s of ["ES=F", "EURUSD=X", "^GSPC"]) {
+    const r = fut.json.rows.find((x) => x.s === s);
+    assert.ok(r && !r.error && r.px > 0 && r.r && typeof r.r["1d"] === "number", s + " " + JSON.stringify(r));
+  }
+  const fh = await api("/api/history?s=CL%3DF&r=1y");
+  assert.equal(fh.json.ok, true);
+  assert.equal(fh.json.kind, "yf");
+  assert.ok(fh.json.c.length > 100);
+});
+
+await test("/api/search: markets, coins and Finnhub symbol search", async () => {
+  const a = await api("/api/search?q=app");
+  assert.equal(a.json.ok, true);
+  assert.ok(a.json.rows.some((r) => r.s === "AAPL" && /APPLE/.test(r.n)), JSON.stringify(a.json));
+  const g = await api("/api/search?q=gold");
+  assert.ok(g.json.rows.some((r) => r.s === "Золото" && r.type === "market"), JSON.stringify(g.json));
+  const b = await api("/api/search?q=BT");
+  assert.ok(b.json.rows.some((r) => r.s === "BTC" && r.type === "crypto"), JSON.stringify(b.json));
+  const e = await api("/api/search?q=");
+  assert.deepEqual(e.json.rows, []);
 });
 
 await test("terminal service worker: every file is checked with the server, never a 10-minute-old browser copy", async () => {

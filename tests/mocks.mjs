@@ -107,6 +107,9 @@ export function route(url, init) {
       numberOfShares: 9722222, price: "17.00-19.00", status: "expected", symbol: "CTY", totalSharesValue: 212430545 }] };
     if (p.endsWith("/stock/filings")) return [{ form: "4", filedDate: "2026-10-10 00:00:00", reportUrl: "https://www.sec.gov/x4" },
       { form: "10-Q", filedDate: "2026-08-01 00:00:00", reportUrl: "https://www.sec.gov/x10q" }, { form: "8-K", filedDate: "2026-07-30 00:00:00", filingUrl: "https://www.sec.gov/x8k" }];
+    if (p.endsWith("/search")) { const q = (u.searchParams.get("q") || "").toUpperCase();
+      return { count: 2, result: [{ description: "APPLE INC", displaySymbol: "AAPL", symbol: "AAPL", type: "Common Stock" },
+        { description: "APPLIED MATERIALS INC", displaySymbol: "AMAT", symbol: "AMAT", type: "Common Stock" }].filter((r) => q && (r.symbol.startsWith(q) || r.description.includes(q))) }; }
     if (p.endsWith("/insider-transactions")) return { data: [{ name: "Cook Tim", change: -2399, share: 39593, transactionDate: "2026-10-06",
       transactionCode: "S", transactionPrice: 332.01, isDerivative: false }, { name: "Grant", change: 10, transactionCode: "A", isDerivative: false }] };
   }

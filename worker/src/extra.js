@@ -1,5 +1,5 @@
 import { cached, getJSON } from "./lib.js";
-import { MKT, getHistory, parseSymbol } from "./market.js";
+import { COINS, MKT, fh, getHistory, parseSymbol } from "./market.js";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 export const GEO_HOSTS = {
@@ -117,6 +117,7 @@ export async function getPerf(env, raws) {
       let y = null, name = null, name_ru = null;
       if (p.kind === "mkt") { y = MKT[p.s][0]; name = MKT[p.s][1]; name_ru = MKT[p.s][2]; }
       else if (p.kind === "us") y = p.s.replace(".", "-");
+      else if (p.kind === "yf") y = p.s;
       else if (p.kind === "crypto") { y = p.s + "-USD"; name = p.s + "/USD"; }
       return { s, p, y, name, name_ru };
     });
@@ -137,4 +138,28 @@ export async function getPerf(env, raws) {
     }));
     return { ok: true, rows, updated: new Date().toISOString() };
   });
+}
+
+export async function getSearch(env, raw) {
+  const q = String(raw || "").trim().slice(0, 40);
+  if (q.length < 1) return { ok: true, q, rows: [] };
+  const Q = q.toUpperCase(), rows = [], seen = new Set();
+  const add = (r) => { if (!seen.has(r.s)) { seen.add(r.s); rows.push(r); } };
+  for (const [id, v] of Object.entries(MKT)) {
+    if (id.toUpperCase().startsWith(Q) || String(v[1]).toUpperCase().includes(Q) || String(v[2]).toUpperCase().includes(Q)) add({ s: id, n: v[1], n_ru: v[2], type: "market" });
+  }
+  for (const c of Object.keys(COINS)) if (c.startsWith(Q)) add({ s: c, n: c + "/USD", type: "crypto" });
+  if (env.FINNHUB_API_KEY && /^[\p{L}\p{N} .&'-]+$/u.test(q)) {
+    try {
+      const x = await fh(env, "/search?q=" + encodeURIComponent(q), 6 * 3600);
+      for (const r of ((x && x.result) || []).slice(0, 30)) {
+        const s = String(r.symbol || "");
+        if (!s || /\s/.test(s)) continue;
+        add({ s, n: r.description || s, type: String(r.type || "").toLowerCase() || "stock" });
+      }
+    } catch (e) {
+      if (!rows.length) return { ok: false, q, error: String(e.message || e), rows };
+    }
+  }
+  return { ok: true, q, rows: rows.slice(0, 25) };
 }
