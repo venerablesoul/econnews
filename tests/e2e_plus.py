@@ -56,6 +56,12 @@ def run():
     api = f"http://127.0.0.1:{wport}"
     fx = {n: urllib.request.urlopen(f"{api}/__fx/{n}").read() for n in ("data.json", "stocks.json", "rates.json", "macro.json")}
     fx.update({k: json.dumps(v).encode() for k, v in PAGES.items()})
+    from datetime import datetime, timedelta, timezone
+    site = json.loads(fx["data.json"])
+    soon = (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
+    site["calendar"] = [{"title": "CPI m/m", "title_ru": "Инфляция (CPI), м/м", "country": "USD", "flag": "🇺🇸", "impact": "High", "ts": soon,
+                         "forecast": "0.3%", "previous": "0.25%"}]
+    fx["data.json"] = json.dumps(site).encode()
     base = f"http://127.0.0.1:{sport}/terminal/"
     errors = []
 
@@ -232,6 +238,9 @@ def run():
         check("HELP lists the new functions", all(x in help_t for x in ("OVME AAPL", "FXCA 100 EUR RUB", "WIRA", "EQBT SPY", "GRAB")), help_t[-400:])
         page.keyboard.press("Escape")
 
+        wait_text(page, "#eco", "0.25%")
+        check("calendar in English keeps the decimal point", "0.3%" in page.inner_text("#eco"))
+
         # ---------------- other languages ----------------
         for lang, word in (("ru", "Модифицированная дюрация"), ("zh", "修正久期"), ("ar", "المدة المعدلة")):
             page.goto(base + "?lang=" + lang)
@@ -242,6 +251,9 @@ def run():
             page.wait_for_selector("#nrg-body table tbody tr")
             first = page.inner_text("#nrg-body table tbody tr:first-child")
             check(f"{lang}: YAS and WIRA are translated", "China" not in first, first)
+            if lang == "ru":
+                eco = page.inner_text("#eco")
+                check("ru: the calendar uses decimal commas", "0,3%" in eco and "0,25%" in eco and "Инфляция (CPI)" in eco, eco[:200])
         shot(page, "p6_ar")
         page.goto(base + "?lang=en")
         page.wait_for_selector("#mkt table")

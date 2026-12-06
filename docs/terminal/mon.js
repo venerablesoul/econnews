@@ -528,7 +528,7 @@ F.GC_TABS.BTMM = function(box, d){
   var cur = CUR_OF[c], ev = ((T.data() && T.data().calendar) || []).filter(function(e){ return e.country === cur && new Date(e.ts) > Date.now() - 864e5 });
   var b4 = F.h4(box, TX('btmm_eco', cur || c));
   if (!ev.length) b4.appendChild(el('div', 'note', TX('btmm_noeco')));
-  else { var t4 = table(cols(TX('btmm_eco_cols'), [0, 1])); ev.forEach(function(e){ var tr = el('tr'); tr.appendChild(td(T.dayLabel(e.ts) + ' ' + T.hm(e.ts), 'l')); tr.appendChild(td(I.dn(e, 'title'), 'l')); tr.appendChild(td(e.actual || '—', 'num')); tr.appendChild(td(e.forecast || '—', 'num')); tr.appendChild(td(e.previous || '—', 'num')); t4.body.appendChild(tr) }); b4.appendChild(t4.t) }
+  else { var t4 = table(cols(TX('btmm_eco_cols'), [0, 1])); ev.forEach(function(e){ var tr = el('tr'); tr.appendChild(td(T.dayLabel(e.ts) + ' ' + T.hm(e.ts), 'l')); tr.appendChild(td(I.dn(e, 'title'), 'l')); tr.appendChild(td(I.nstr(e.actual) || '—', 'num')); tr.appendChild(td(I.nstr(e.forecast) || '—', 'num')); tr.appendChild(td(I.nstr(e.previous) || '—', 'num')); t4.body.appendChild(tr) }); b4.appendChild(t4.t) }
 };
 F.GC_TABS.MMR = function(box, d){
   clear(box);
