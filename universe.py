@@ -17,7 +17,7 @@ SPARK_URL2 = "https://query2.finance.yahoo.com/v8/finance/spark?symbols={syms}&r
 GECKO_URL = ("https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1"
              "&sparkline=true&price_change_percentage=1h,24h,7d")
 US_SYM = re.compile(r"^[A-Z]{1,5}(\.[A-Z])?$")
-NOT_STOCK = re.compile(r"\bwarrants?\b|\brights?$|\bpreferred\b|\bpreference shares?\b|\bnotes? due\b|\bdebentures?\b|\b(?:senior|subordinated|global) notes?\b|"
+NOT_STOCK = re.compile(r"\bwarrants?\b|\bzones\b|\brights?$|\bpreferred\b|\bpreference shares?\b|\bnotes? due\b|\bdebentures?\b|\b(?:senior|subordinated|global) notes?\b|"
                        r"\b(?:tangible equity|corporate|stock purchase|equity)\s+units?\b|\bunits?$|\bunits?, each\b|(?<!american )depositary shares? each\b|"
                        r"(?<!american )depositary shares? representing\b", re.I)
 

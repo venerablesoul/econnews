@@ -201,7 +201,7 @@ class Markets(unittest.TestCase):
                  "American Depositary Shares each representing five ordinary shares"), ("MPLX", "MPLX LP Common Units Representing Limited Partner Interests"),
                 ("EVRLW", "Everli Global Holdings Inc.  Warrant"), ("AFJKR", "Aimei Health Technology Co. Ltd Right"), ("GTENU", "Gores Holdings X Inc. Units"),
                 ("GOOGM", "Alphabet Inc. Depositary Shares representing a 1/20th Interest in a Share of Series A Mandatory Convertible Preferred Stock"),
-                ("TBB", "AT&T Inc. 5.350% Global Notes due 2066"), ("SOMN", "Southern Company (The) 2025 Series A Corporate Units"),
+                ("TBB", "AT&T Inc. 5.350% Global Notes due 2066"), ("CCZ", "Comcast Holdings ZONES"), ("SOMN", "Southern Company (The) 2025 Series A Corporate Units"),
                 ("HBANL", "Huntington Bancshares Incorporated Depositary Shares Each Representing a 1/40th Interest in a Share of 6.875% Series J")]
         got = universe.parse_nasdaq({"nyse": {"data": {"rows": [{"symbol": s, "name": n, "lastsale": "$10", "pctchange": "1%", "marketCap": "1000"} for s, n in rows]}}})
         self.assertEqual([(r[0], r[1]) for r in got], [("AAPL", "Apple Inc."), ("GOOG", "Alphabet Inc. Class C"),
