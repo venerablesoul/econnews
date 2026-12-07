@@ -805,19 +805,25 @@ function drawGf(box, st, seq){
 var tk = {q: ''}, tkTimer = null;
 function drawTk(box, st, seq){
   if (st.arg) tk.q = st.arg;
-  if (!T.api()) return F.noApi(box, TX('m_tk'));
   var f = el('form', 'frm'), inp = el('input'); f.autocomplete = 'off'; inp.placeholder = TX('pl_tk_ph'); inp.value = tk.q; inp.style.width = '240px'; f.appendChild(inp); box.appendChild(f);
   var out = el('div'); box.appendChild(out);
   function run(){
     var q = tk.q.trim(); clear(out); if (!q) return;
     wait(out); var my = ++tk.n;
-    F.api('/api/search?q=' + encodeURIComponent(q), {ttl: 3600}).then(function(d){
+    var local = window.MKTS ? window.MKTS.search(q).catch(function(){ return [] }) : Promise.resolve([]);
+    var remote = T.api() ? F.api('/api/search?q=' + encodeURIComponent(q), {ttl: 3600}).then(function(d){ return d.rows || [] }) : Promise.resolve([]);
+    Promise.all([local, remote.catch(function(e){ return {err: e} })]).then(function(a){
       if (st.seq !== seq || my !== tk.n) return;
       clear(out);
-      var rows = d.rows || []; if (!rows.length) return out.appendChild(el('div', 'empty', TX('nothing')));
+      if (a[1] && a[1].err && !a[0].length) return F.errBox(out, a[1].err);
+      var seen = {}, rows = [], key = function(r){ return String(r.s).toUpperCase().replace(/-USD$/, '').replace(/^(NASDAQ|NYSE|AMEX):/, '') }, uq = q.toUpperCase();
+      var all = a[0].concat(a[1].err ? [] : a[1]);
+      all.filter(function(r){ return key(r) === uq }).concat(all).forEach(function(r){ var k = key(r); if (!seen[k]) { seen[k] = 1; rows.push(r) } });
+      rows = rows.slice(0, 40);
+      if (!rows.length) return out.appendChild(el('div', 'empty', TX('nothing')));
       var tb = table(F.cols(TX('pl_tk_cols').concat(['']), [0, 1, 2]));
       rows.forEach(function(r){
-        var tr = el('tr', 'row'); tr.appendChild(td(r.s, 'l tkc')); tr.appendChild(td((I.ru && r.n_ru) || r.n || '', 'l'));
+        var tr = el('tr', 'row'); tr.appendChild(td(r.t || r.s, 'l tkc')); tr.appendChild(td((I.ru && r.n_ru) || r.n || '', 'l'));
         tr.appendChild(td(r.type === 'market' ? TX('pl_t_market') : r.type === 'crypto' ? TX('pl_t_crypto') : r.type || '', 'l'));
         var act = el('td', 'actions'); act.style.textAlign = 'right';
         [['GP', function(){ T.runSymbol(r.s) }], ['DES', function(){ F.openDes(r.s, 'DES') }], ['HP', function(){ F.openHP(r.s) }]].forEach(function(x){

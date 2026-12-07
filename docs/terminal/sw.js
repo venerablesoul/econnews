@@ -1,5 +1,5 @@
-const CACHE = 'econ-terminal-v29';
-const SHELL = ['./', './i18n.js', './i18n.xl.js', './fn.js', './tech.js', './mon.js', './map.js', './opt.js', './flow.js', './plus.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'econ-terminal-v30';
+const SHELL = ['./', './i18n.js', './i18n.xl.js', './fn.js', './tech.js', './mon.js', './map.js', './opt.js', './flow.js', './plus.js', './mkts.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 const fresh = req => req.mode === 'navigate'
   ? new Request(req.url, {cache: 'no-cache', credentials: 'same-origin'})

@@ -634,7 +634,21 @@ var D = {
   pl_yoy_c: ['Year on year', 'Год к году'], pl_qoq: ['Quarter on quarter', 'Квартал к кварталу'], pl_pp: [' pp', ' п.п.'],
   pl_tk_ph: ['Company, index or coin…', 'Компания, индекс или монета…'], pl_tk_cols: [['Ticker', 'Name', 'Type'], ['Тикер', 'Название', 'Тип']], pl_t_market: ['market', 'рынок'], pl_t_crypto: ['crypto', 'крипта'],
   pl_last_cols: [['Time', 'Command'], ['Время', 'Команда']], pl_clear: ['Clear', 'Очистить'], pl_last_none: ['No commands yet.', 'Команд пока нет.'],
-  pl_grab_no: ['This browser cannot take screenshots.', 'Этот браузер не умеет делать снимки экрана.'], pl_grab_ok: ['Saved:', 'Сохранено:']
+  pl_grab_no: ['This browser cannot take screenshots.', 'Этот браузер не умеет делать снимки экрана.'], pl_grab_ok: ['Saved:', 'Сохранено:'],
+  p_all: ['ALL MARKETS', 'ВСЕ РЫНКИ'], fn_all: ['All markets', 'Все рынки'],
+  all_us: ['US · ALL STOCKS', 'США · ВСЕ АКЦИИ'], all_eu: ['EUROPE', 'ЕВРОПА'], all_as: ['ASIA', 'АЗИЯ'], all_cr: ['CRYPTO · TOP 250', 'КРИПТА · ТОП-250'],
+  m_scan: ['All US stocks', 'Все акции США'], m_scan_eu: ['Stocks of Europe', 'Акции Европы'], m_scan_as: ['Stocks of Asia', 'Акции Азии'], m_scan_cr: ['Top 250 coins', 'Топ-250 монет'],
+  mk_ph: ['Ticker or company…', 'Тикер или компания…'], mk_ph_c: ['Coin…', 'Монета…'],
+  mk_all_x: ['All exchanges', 'Все биржи'], mk_all_sec: ['All sectors', 'Все сектора'], mk_all_cc: ['All countries', 'Все страны'],
+  mk_caps: [['Any size', 'Over $200B', '$10B–200B', '$2B–10B', '$300M–2B', 'Under $300M'], ['Любой размер', 'Больше $200 млрд', '$10–200 млрд', '$2–10 млрд', '$300 млн – 2 млрд', 'Меньше $300 млн']],
+  mk_quick: [['Gainers', 'Losers', 'Most traded', 'Largest'], ['Лидеры роста', 'Лидеры падения', 'Самые торгуемые', 'Крупнейшие']],
+  mk_n: ['Total', 'Всего'], mk_up: ['Up', 'Растут'], mk_dn: ['Down', 'Падают'], mk_flat: ['Flat', 'Без изменений'], mk_med: ['Median', 'Медиана'],
+  mk_c: [['Ticker', 'Name', 'Price', 'Trend', 'Market cap', 'Volume', 'Change', 'Sector', 'Exchange', 'Country', 'Index'],
+         ['Тикер', 'Название', 'Цена', 'Динамика', 'Капитализация', 'Объём', 'Изменение', 'Сектор', 'Биржа', 'Страна', 'Индекс']],
+  mk_per: [['1h', '24h', '7d'], ['1ч', '24ч', '7д']],
+  mk_secs: [['Technology', 'Health Care', 'Finance', 'Consumer Discretionary', 'Industrials', 'Real Estate', 'Energy', 'Utilities', 'Basic Materials', 'Consumer Staples', 'Telecom', 'Other'],
+            ['Технологии', 'Здравоохранение', 'Финансы', 'Товары не первой необходимости', 'Промышленность', 'Недвижимость', 'Энергетика', 'Коммунальные услуги', 'Сырьё и материалы', 'Товары первой необходимости', 'Телеком', 'Прочее']],
+  mk_more: function(n, rest){ return RU ? 'Ещё ' + n + ' из ' + rest : 'Show ' + n + ' more of ' + rest }
 };
 
 var HELP = [
@@ -743,6 +757,9 @@ var HELP = [
   ['TK APPLE', 'find a ticker by name', 'найти тикер по названию'],
   ['LAST', 'recent commands (↑ and ↓ in the command line)', 'последние команды (↑ и ↓ в командной строке)'],
   ['GRAB', 'save a screenshot of the terminal', 'сохранить снимок экрана терминала'],
+  ['SCAN', 'all US stocks: filters, gainers and losers, most traded, largest', 'все акции США: фильтры, лидеры роста и падения, самые торгуемые, крупнейшие'],
+  ['SCAN EU, SCAN ASIA', 'major stocks of Europe and Asia', 'крупные акции Европы и Азии'],
+  ['SCAN CRYPTO', 'top 250 coins by market cap', 'топ-250 монет по капитализации'],
   ['SCREEN', 'ЭКРАН'],
   ['LAYOUT 4, LAYOUT 6', '4 or 6 panels on screen (LAYOUT 1 — the usual layout)', '4 или 6 панелей на экране (LAYOUT 1 — обычная раскладка)'],
   ['▾ in a panel title', 'put any function into this panel', 'поставить в эту панель любую функцию'],

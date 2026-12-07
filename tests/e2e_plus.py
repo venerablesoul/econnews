@@ -10,7 +10,7 @@ import e2e_terminal as E  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 check = E.check
-CODES = "OVME YAS FXCA BETA NRG NGAS IFMO WIRA FOMC WF WEIF GMM WCR WBG EQBT HS GF TK LAST".split()
+CODES = "OVME YAS FXCA BETA NRG NGAS IFMO WIRA FOMC WF WEIF GMM WCR WBG EQBT HS GF TK LAST SCAN".split()
 
 
 def weekly(n, start, step, base):
@@ -47,7 +47,23 @@ BIGMAC = {"updated": "2026-12-05T10:00:00+00:00", "source": "The Economist, Big 
     {"c": "USA", "n": "United States", "cur": "USD", "lp": 6.3, "ex": 1.0, "usd": 6.3, "raw": 0.0, "adj": 0.0, "praw": 0.0},
     {"c": "EUZ", "n": "Euro area", "cur": "EUR", "lp": 5.8, "ex": 0.86, "usd": 6.74, "raw": 7.0, "adj": 15.0, "praw": 5.0},
     {"c": "RUS", "n": "Russia", "cur": "RUB", "lp": 250.0, "ex": 80.0, "usd": 3.13, "raw": -50.3, "adj": None, "praw": -55.0}]}
-PAGES = {"energy.json": ENERGY, "reserves.json": RESERVES, "bigmac.json": BIGMAC}
+SECTORS = ["Technology", "Health Care", "Finance", "Energy", "Industrials"]
+US_ROWS = [["ZETA" if i == 7 else "DOW" if i == 8 else "T" + "".join("ABCDEFGHIJKLMNOPQRSTUVWXYZ"[(i // 26 ** k) % 26] for k in (2, 1, 0)),
+            "Zeta Global Holdings" if i == 7 else "Dow Inc." if i == 8 else f"Test Company {i}", 10.0 + i, round(((i * 37) % 41 - 20) / 4, 2),
+            (400 - i) * 1e9 if i < 60 else (400 - i) * 1e7, 1000 * ((i * 13) % 97), SECTORS[i % 5], "Software", "NYSE" if i == 8 else ["NASDAQ", "NYSE", "AMEX"][i % 3],
+            "United States"] for i in range(350)]
+UNIVERSE = {
+    "universe/us.json": {"updated": "2026-12-07T15:00:00+00:00", "source": "Nasdaq", "cols": ["s", "n", "px", "ch", "mc", "v", "sec", "ind", "x", "co"], "rows": US_ROWS},
+    "universe/us_spark.json": {"updated": "2026-12-07T05:00:00+00:00", "d": {r[0]: [r[2] * 0.9, r[2] * 0.95, r[2]] for r in US_ROWS[:200]}},
+    "universe/world.json": {"updated": "2026-12-07T15:00:00+00:00", "europe": ["DE", "FR", "GB"], "cols": ["s", "n", "px", "ch", "cur", "cc", "ix", "cl"],
+                            "rows": [["SAP.DE", "SAP SE", 230.5, 1.2, "EUR", "DE", "DAX", [220, 225, 230.5]], ["MC.PA", "LVMH", 610.0, -0.8, "EUR", "FR", "CAC 40", [600, 615, 610]],
+                                     ["SHEL.L", "Shell plc", 27.1, 0.3, "GBP", "GB", "FTSE 100", [26, 27, 27.1]], ["7203.T", "Toyota Motor Corporation", 2800, 2.1, "JPY", "JP", "Nikkei 225", [2700, 2750, 2800]],
+                                     ["0700.HK", "Tencent Holdings Limited", 410.2, -1.5, "HKD", "HK", "Hang Seng", [420, 415, 410.2]]]},
+    "universe/crypto.json": {"updated": "2026-12-07T15:00:00+00:00", "source": "CoinGecko", "cols": ["s", "n", "px", "c1h", "c24h", "c7d", "mc", "v", "rank", "id", "cl"],
+                             "rows": [["BTC", "Bitcoin", 90000, 0.1, 1.5, 4.0, 1.8e12, 3e10, 1, "bitcoin", [85000, 88000, 90000]]] +
+                                     [[f"C{i}X", f"Coin {i}", 1.0 + i / 10, -0.2, (i % 9) - 4.0, 2.0, 1e10 / (i + 1), 1e8, i + 1, f"coin-{i}", [1, 1.1, 1.2]] for i in range(1, 150)]},
+}
+PAGES = {"energy.json": ENERGY, "reserves.json": RESERVES, "bigmac.json": BIGMAC, **UNIVERSE}
 
 
 def run():
@@ -243,9 +259,81 @@ def run():
         page.wait_for_function("() => /NRG/.test(document.querySelector('#des-title').textContent)", timeout=15000)
         check("NRG DES still opens the company NRG, not the energy panel", True)
 
+        # ---------------- all markets ----------------
+        cmd(page, "SCAN")
+        page.wait_for_selector("#all-body table tbody tr")
+        check("SCAN: 100 of 350 US stocks at first, largest first", page.locator("#all-body table tbody tr").count() == 100 and page.inner_text("#all-body table tbody tr:first-child td:first-child") == "TAAA")
+        check("SCAN: breadth line", all(x in page.inner_text("#all-body .stat") for x in ("Total: 350", "Up", "Down", "Median")))
+        vols = page.eval_on_selector_all("#all-body table tbody tr td:nth-child(7)", "es => es.map(e => e.textContent)")
+        check("SCAN: volume in whole shares", not any("." in v for v in vols), vols[:10])
+        shot(page, "s1_scan_us")
+        page.click("#all-body button.btn:has-text('more')")
+        check("SCAN: more rows on demand", page.locator("#all-body table tbody tr").count() == 200)
+        check("SCAN: five-day lines", page.locator("#all-body svg.mk-sp path").count() >= 150)
+        page.select_option("#all-body select >> nth=1", "Energy")
+        page.wait_for_timeout(200)
+        secs = set(page.eval_on_selector_all("#all-body table tbody tr td:nth-child(8)", "es => es.map(e => e.textContent)"))
+        check("SCAN: sector filter", secs == {"Energy"}, secs)
+        page.select_option("#all-body select >> nth=1", "")
+        page.click("#all-body .chipbtn >> nth=0")
+        page.wait_for_timeout(200)
+        top = float(page.inner_text("#all-body table tbody tr:first-child td:nth-child(4)").replace("+", "").replace("%", "").replace("−", "-"))
+        check("SCAN: gainers first", abs(top - max(r[3] for r in US_ROWS)) < 0.01, top)
+        page.fill("#all-body form input", "zeta")
+        page.wait_for_timeout(400)
+        check("SCAN: search by company name", page.locator("#all-body table tbody tr").count() == 1 and "ZETA" in page.inner_text("#all-body table tbody tr"))
+        page.click("#all-body table tbody tr")
+        page.wait_for_function("() => /ZETA/.test(document.querySelector('#chart-title').textContent)", timeout=8000)
+        cmd(page, "SCAN dow inc")
+        page.wait_for_selector("#all-body table tbody tr")
+        check("SCAN with words: opens the search", page.input_value("#all-body form input") == "dow inc" and page.locator("#all-body table tbody tr").count() == 1)
+        page.click("#all-body table tbody tr:has-text('DOW')")
+        page.wait_for_timeout(300)
+        title = page.inner_text("#chart-title")
+        check("SCAN: the stock DOW opens Dow Inc., not the Dow Jones index", "NYSE:DOW" in title and "JONES" not in title, title)
+        cmd(page, "SCAN EU")
+        page.wait_for_selector("#all-body table tbody tr")
+        eu = page.inner_text("#all-body table tbody")
+        check("SCAN EU: only European stocks", "SAP.DE" in eu and "MC.PA" in eu and "7203.T" not in eu, eu[:200])
+        cmd(page, "SCAN ASIA")
+        page.wait_for_selector("#all-body table tbody tr")
+        asia = page.inner_text("#all-body table tbody")
+        check("SCAN ASIA: Japan and Hong Kong", "7203.T" in asia and "0700.HK" in asia and "SAP.DE" not in asia)
+        shot(page, "s2_scan_asia")
+        check("SCAN ASIA: prices carry their currency", "JPY" in page.inner_text("#all-body table tbody tr:has-text('7203.T')"))
+        page.select_option("#all-body select", "JP")
+        page.wait_for_timeout(200)
+        check("SCAN ASIA: country filter", page.locator("#all-body table tbody tr").count() == 1)
+        page.click("#all-tabs button[data-t='EU']")
+        page.wait_for_selector("#all-body table tbody tr")
+        check("a country picked in Asia does not empty Europe", page.locator("#all-body table tbody tr").count() == 3)
+        page.click("#all-tabs button[data-t='AS']")
+        page.wait_for_selector("#all-body table tbody tr")
+        page.click("#all-body table tbody tr:has-text('7203.T')")
+        page.wait_for_function("() => { const c = document.querySelector('#ownc canvas'); if (!c || !c.width) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 40) if (d[i]) n++; return n > 3000 }", timeout=15000)
+        check("an Asian stock opens a chart from the server's history", "7203.T" in page.inner_text("#chart-title"))
+        tv = page.evaluate("() => ['7203.T', '0700.HK', 'NOVO-B.CO', 'BT-A.L', 'SAP.DE', 'PEPE-USD', 'AAPL'].map(TERM.tvSym)")
+        check("TradingView names for world stocks and coins", tv == ["TSE:7203", "HKEX:700", "OMXCOP:NOVO_B", "LSE:BT.A", "XETR:SAP", "BINANCE:PEPEUSDT", "AAPL"], tv)
+        tv = page.evaluate("() => { window.BN_USDT = {BTC: 1, PEPE: 1}; const r = ['PEPE-USD', 'LEO-USD', 'NYSE:DOW'].map(TERM.tvSym); delete window.BN_USDT; return r }")
+        check("a coin missing on Binance opens the built-in chart", tv == ["BINANCE:PEPEUSDT", "", "NYSE:DOW"], tv)
+        cmd(page, "SCAN CRYPTO")
+        page.wait_for_selector("#all-body table tbody tr")
+        check("SCAN CRYPTO: the bot's file when CoinGecko is out of reach", page.locator("#all-body table tbody tr").count() == 100 and "Bitcoin" in page.inner_text("#all-body table tbody tr:first-child"))
+        shot(page, "s3_scan_crypto")
+        page.click("#all-body table tbody tr:has-text('C5X')")
+        page.wait_for_function("() => /C5X/.test(document.querySelector('#chart-title').textContent)", timeout=8000)
+        cmd(page, "TK zeta")
+        wait_text(page, "#lab-body", "Zeta Global")
+        check("TK finds any US stock by name", "ZETA" in page.inner_text("#lab-body table") and "NASDAQ:" not in page.inner_text("#lab-body table"))
+        cmd(page, "TK dow")
+        wait_text(page, "#lab-body", "Dow Inc.")
+        page.click("#lab-body table tbody tr:first-child")
+        page.wait_for_timeout(300)
+        check("TK: DOW opens the stock", "NYSE:DOW" in page.inner_text("#chart-title"), page.inner_text("#chart-title"))
+
         cmd(page, "HELP")
         help_t = page.inner_text("#help-t")
-        check("HELP lists the new functions", all(x in help_t for x in ("OVME AAPL", "FXCA 100 EUR RUB", "WIRA", "EQBT SPY", "GRAB")), help_t[-400:])
+        check("HELP lists the new functions", all(x in help_t for x in ("OVME AAPL", "FXCA 100 EUR RUB", "WIRA", "EQBT SPY", "GRAB", "SCAN CRYPTO")), help_t[-400:])
         page.keyboard.press("Escape")
 
         wait_text(page, "#eco", "0.25%")
@@ -261,6 +349,13 @@ def run():
             page.wait_for_selector("#nrg-body table tbody tr")
             first = page.inner_text("#nrg-body table tbody tr:first-child")
             check(f"{lang}: YAS and WIRA are translated", "China" not in first, first)
+            cmd(page, "SCAN")
+            page.wait_for_selector("#all-body table tbody tr")
+            head = page.inner_text("#all-body thead") + page.inner_text("#p-all .ph")
+            body = page.inner_text("#all-body tbody")
+            check(f"{lang}: SCAN is translated, sectors too", "Ticker" not in head and "Market cap" not in head and "ALL MARKETS" not in head
+                  and "Technology" not in body and "Health Care" not in body, head[:160])
+            shot(page, "s4_scan_" + lang)
             if lang == "ru":
                 eco = page.inner_text("#eco")
                 check("ru: the calendar uses decimal commas", "0,3%" in eco and "0,25%" in eco and "Инфляция (CPI)" in eco, eco[:200])
@@ -280,6 +375,12 @@ def run():
         ov = m.evaluate("document.documentElement.scrollWidth - window.innerWidth")
         check("phone: no horizontal page scroll", ov <= 0, ov)
         shot(m, "p7_mobile")
+        m.fill("#cmd", "SCAN")
+        m.press("#cmd", "Enter")
+        m.wait_for_selector("#all-body table tbody tr")
+        check("phone: SCAN alone on screen, no page scroll", m.evaluate("document.querySelector('#p-all').classList.contains('show')")
+              and m.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 0)
+        shot(m, "s5_scan_phone")
         m.fill("#cmd", "GP S&P")
         m.press("#cmd", "Enter")
         m.wait_for_timeout(2500)

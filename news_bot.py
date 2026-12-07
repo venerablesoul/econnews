@@ -1585,7 +1585,8 @@ def update_extras(now, dry=False):
                        ("ais", "ships (AIS)"), ("chokepoints", "oil chokepoints (EIA)"), ("portwatch", "chokepoint transits (PortWatch)"),
                        ("sat", "satellite images of oil storage"), ("basemap", "map tiles"), ("macro", "macro"), ("moex", "MOEX"),
                        ("ipo", "IPO"), ("wpe", "world valuations"), ("auctions", "Treasury auctions"),
-                       ("bigmac", "Big Mac index"), ("reserves", "FX reserves"), ("energy", "energy (EIA)")):
+                       ("bigmac", "Big Mac index"), ("reserves", "FX reserves"), ("energy", "energy (EIA)"),
+                       ("universe", "all markets")):
         try:
             n = __import__(mod).build(now)
             if n:
@@ -1631,7 +1632,7 @@ DATA_PATHS = ("state.json", "docs/data.json", "docs/stocks.json", "docs/rates.js
               "docs/options.json", "docs/macro.json", "docs/moex.json", "docs/ipo.json", "docs/wpe.json",
               "docs/auctions.json", "docs/gex", "docs/ships.json", "docs/chokepoints.json", "docs/ships_world.json",
               "docs/ais_kinds.json", "docs/portwatch.json", "docs/pw_ports.json", "docs/sat.json", "docs/sat", "docs/base",
-              "docs/bigmac.json", "docs/reserves.json", "docs/energy.json")
+              "docs/bigmac.json", "docs/reserves.json", "docs/energy.json", "docs/universe")
 DATA_BRANCH = "gh-pages"
 SITE_PATHS = ("docs", "state.json")
 _published = {}

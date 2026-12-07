@@ -112,6 +112,22 @@ await test("portfolio: one position per instrument with the average price", () =
     [{ s: "AAPL", q: 20, c: 150 }]);
 });
 
+await test("any coin and world stocks: parsed and charted", async () => {
+  const { parseSymbol } = await import("../worker/src/market.js");
+  assert.deepEqual(parseSymbol("PEPE-USD"), { kind: "crypto", s: "PEPE", key: "PEPE" });
+  assert.equal(parseSymbol("BINANCE:WIFUSDT").kind, "crypto");
+  for (const s of ["SAP.DE", "7203.T", "0700.HK", "NOVO-B.CO", "M&M.NS", "600519.SS"]) assert.equal(parseSymbol(s).kind, "yf", s);
+  assert.equal(parseSymbol("BRK.B").kind, "us");
+  for (const [raw, s] of [["NYSE:DOW", "DOW"], ["NASDAQ:SOL", "SOL"], ["NYSE:WTI", "WTI"], ["NYSE:MAGN", "MAGN"], ["NYSE:BRK.B", "BRK.B"]])
+    assert.deepEqual(parseSymbol(raw), { kind: "us", s, key: s }, raw);
+  assert.equal(parseSymbol("DOW").kind, "mkt");
+  assert.equal(parseSymbol("MAGN").kind, "moex");
+  const h = (await api("/api/history?s=SAP.DE&r=1m")).json;
+  assert.ok(h.c && h.c.length > 5 && h.src === "yahoo", JSON.stringify(h).slice(0, 200));
+  const c = (await api("/api/history?s=PEPE-USD&r=1m")).json;
+  assert.ok(c.c && c.c.length > 5, JSON.stringify(c).slice(0, 200));
+});
+
 await test("Moscow Exchange over plain HTTP when its certificate is refused", async () => {
   const seen = [], realFetch = globalThis.fetch;
   globalThis.fetch = (u, i) => { seen.push(String(u)); return realFetch(u, i); };

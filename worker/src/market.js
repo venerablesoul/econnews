@@ -64,16 +64,17 @@ export function parseSymbol(raw) {
   s = s.replace(/\s+(US\s+)?(EQUITY|EQ)$/, "").replace(/\s+US$/, "").trim();
   let m = /^(?:MOEX|MCX)[:\s](.+)$/.exec(s);
   if (m) return { kind: "moex", s: m[1].trim(), key: "MOEX:" + m[1].trim() };
-  m = /^(?:BINANCE:)?([A-Z0-9]{2,10})(?:USDT|\/USDT|-USD)$/.exec(s);
-  if (m && COINS[m[1]]) return { kind: "crypto", s: m[1], key: m[1] };
+  m = /^(?:BINANCE:)?([A-Z0-9]{2,12})(?:USDT|\/USDT|-USD)$/.exec(s);
+  if (m && (COINS[m[1]] || /^BINANCE:|-USD$|\/USDT$/.test(s) || /USDT$/.test(s) && s.length > 6)) return { kind: "crypto", s: m[1], key: m[1] };
   if (COINS[s]) return { kind: "crypto", s, key: s };
   if (MKT_ALIAS[s]) return { kind: "mkt", s: MKT_ALIAS[s], key: MKT_ALIAS[s] };
   if (MKT[raw]) return { kind: "mkt", s: raw, key: raw };
   if (/^\^[A-Z0-9.]{1,12}$/.test(s) || /^[A-Z0-9.]{1,12}=[FX]$/.test(s)) return { kind: "yf", s, key: s };
+  if (/^[A-Z0-9][A-Z0-9&-]{0,14}\.(DE|L|PA|AS|BR|LS|MI|MC|SW|ST|HE|CO|OL|IR|VI|WA|T|HK|SS|SZ|KS|KQ|TW|TWO|NS|BO|AX|NZ|SI|JK|BK|KL|TO|SA|MX|JO|TA)$/.test(s)) return { kind: "yf", s, key: s };
   m = /^(?:NASDAQ|NYSE|AMEX|NYSEARCA|ARCA|BATS):(.+)$/.exec(s);
   if (m) s = m[1];
   s = s.replace("-", ".").replace(/\s/g, "");
-  if (MOEX_COMMON.has(s) && !US_ONLY.has(s)) return { kind: "moex", s, key: "MOEX:" + s };
+  if (!m && MOEX_COMMON.has(s) && !US_ONLY.has(s)) return { kind: "moex", s, key: "MOEX:" + s };
   if (/^[A-Z][A-Z0-9]{0,6}(\.[A-Z])?$/.test(s)) return { kind: "us", s, key: s };
   return null;
 }

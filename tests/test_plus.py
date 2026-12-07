@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import unittest
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
@@ -141,6 +142,124 @@ class Wiring(unittest.TestCase):
             src = f.read()
         for mod in ("bigmac", "reserves", "energy"):
             self.assertIn(f'("{mod}", ', src)
+
+
+def tick(x, i):
+    return {"nasdaq": "Q", "nyse": "Y", "amex": "A"}[x] + "".join("ABCDEFGHIJKLMNOPQRSTUVWXYZ"[(i // 26 ** k) % 26] for k in (2, 1, 0))
+
+
+def nasdaq_payload(x, n, table=False):
+    rows = [{"symbol": tick(x, i) if i else ("BRK/B" if x == "nyse" else "ABR^D"), "name": f"Company {x} {i} Common Stock",
+             "lastsale": f"${10 + i}.25", "netchange": "0.5", "pctchange": f"{(i % 7) - 3}.5%", "volume": str(1000 * i),
+             "marketCap": f"{(n - i) * 1000000:,}" if i % 50 else "", "country": "United States", "ipoyear": "", "industry": "Software",
+             "sector": "Technology" if i % 2 else "", "url": "/x"} for i in range(n)]
+    rows.append({"symbol": "NOPX", "name": "No price", "lastsale": "NA"})
+    return {"data": {"table": {"rows": rows}} if table else {"rows": rows}, "status": {"rCode": 200}}
+
+
+def spark_payload(url):
+    syms = urllib.parse.unquote(url.split("symbols=")[1].split("&")[0]).split(",")
+    res = []
+    for s in syms:
+        if s.startswith("BAD"):
+            continue
+        res.append({"symbol": s, "response": [{"meta": {"symbol": s, "regularMarketPrice": 105.0, "chartPreviousClose": 99.0, "currency": "EUR",
+                                                         "longName": "Name of " + s},
+                                                "timestamp": [1, 2, 3, 4, 5], "indicators": {"quote": [{"close": [100.0, 101.0, None, 102.0, 105.0]}]}}]})
+    return {"spark": {"result": res, "error": None}}
+
+
+class Markets(unittest.TestCase):
+    def test_all_us_stocks_from_nasdaq(self):
+        import universe
+        calls = []
+
+        def fetch(url, headers=None, **k):
+            calls.append((url, headers))
+            x = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["exchange"][0]
+            return nasdaq_payload(x, 600, table=(x == "amex"))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "us.json")
+            n = universe.build_us(NOW, path, fetch)
+            self.assertEqual(n, 3 * 599 + 1)
+            d = json.load(open(path, encoding="utf-8"))
+            by = {r[0]: r for r in d["rows"]}
+            self.assertIn("BRK.B", by)
+            self.assertNotIn("ABR^D", by)
+            self.assertNotIn("NOPX", by)
+            r = by[tick("nasdaq", 10)]
+            self.assertEqual((r[1], r[2], r[3], r[6], r[8]), ("Company nasdaq 10", 20.25, 0.5, None, "NASDAQ"))
+            self.assertEqual(d["rows"][0][4], max(x[4] or 0 for x in d["rows"]))
+            self.assertTrue(all(h and h.get("Referer") for _, h in calls))
+            self.assertEqual(universe.build_us(NOW + timedelta(minutes=5), path, fetch), 0)
+            self.assertEqual(universe.build_us(NOW + timedelta(hours=1), path, lambda u, **k: {"data": {"rows": []}}), 0)
+            self.assertEqual(len(json.load(open(path, encoding="utf-8"))["rows"]), 3 * 599 + 1)
+
+    def test_five_day_lines_for_us_and_world(self):
+        import universe
+        with tempfile.TemporaryDirectory() as tmp:
+            us = os.path.join(tmp, "us.json")
+            universe._dump(us, {"updated": NOW.isoformat(), "rows": [[f"S{i}", "x", 1] for i in range(150)] + [["BRK.B", "x", 1], ["BAD1", "x", 1]]})
+            seen = []
+            n = universe.build_us_spark(NOW, os.path.join(tmp, "sp.json"), us, lambda u, **k: seen.append(u) or spark_payload(u))
+            self.assertEqual(n, 151)
+            d = json.load(open(os.path.join(tmp, "sp.json"), encoding="utf-8"))["d"]
+            self.assertEqual(d["BRK.B"], [100.0, 101.0, 102.0, 105.0])
+            self.assertTrue(any("BRK-B" in u for u in seen))
+            w = os.path.join(tmp, "w.json")
+            n = universe.build_world(NOW, w, lambda u, **k: spark_payload(u))
+            self.assertEqual(n, len(universe.world_list()))
+            d = json.load(open(w, encoding="utf-8"))
+            sap = next(r for r in d["rows"] if r[0] == "SAP.DE")
+            self.assertEqual(sap, ["SAP.DE", "Name of SAP.DE", 105.0, 2.94, "EUR", "DE", "DAX", [100.0, 101.0, 102.0, 105.0]])
+            self.assertIn("600519.SS", [r[0] for r in d["rows"]])
+            self.assertIn("0700.HK", [r[0] for r in d["rows"]])
+
+    def test_daily_change_and_both_yahoo_formats(self):
+        import universe
+        day = 86400
+        mon, tue, wed = 1764835200 + 3600, 1764835200 + day + 3600, 1764835200 + 2 * day + 3600
+        res = lambda t, px, closes, ts: {"spark": {"result": [{"symbol": "7203.T", "response": [{"meta": {
+            "regularMarketPrice": px, "regularMarketTime": t, "gmtoffset": 32400, "currency": "JPY"},
+            "timestamp": ts, "indicators": {"quote": [{"close": closes}]}}]}]}}
+        g = universe.parse_spark5(res(wed + 3000, 2800.0, [2700.0, 2750.0], [mon, tue]))["7203.T"]
+        self.assertEqual((g["px"], g["prev"], g["cl"]), (2800.0, 2750.0, [2700.0, 2750.0, 2800.0]))
+        g = universe.parse_spark5(res(tue + 3000, 2790.0, [2700.0, 2750.0], [mon, tue]))["7203.T"]
+        self.assertEqual((g["px"], g["prev"], g["cl"]), (2790.0, 2700.0, [2700.0, 2750.0]))
+        g = universe.parse_spark5({"SAP.DE": {"symbol": "SAP.DE", "timestamp": [mon, tue, wed], "close": [220.0, None, 231.0],
+                                              "chartPreviousClose": 200.0}})["SAP.DE"]
+        self.assertEqual((g["px"], g["prev"], g["cl"]), (231.0, 220.0, [220.0, 231.0]))
+        with tempfile.TemporaryDirectory() as tmp:
+            w = os.path.join(tmp, "w.json")
+            universe._dump(w, {"updated": "2000-01-01T00:00:00+00:00", "rows": [["SAP.DE", "SAP SE", 1, 0, "EUR", "DE", "DAX", []]]})
+            v8 = lambda u, **k: {} if "query1" in u else {s: {"timestamp": [mon, tue], "close": [10.0, 11.0]}
+                                                         for s in urllib.parse.unquote(u.split("symbols=")[1].split("&")[0]).split(",")}
+            self.assertEqual(universe.build_world(NOW, w, v8), len(universe.world_list()))
+            rows = {r[0]: r for r in json.load(open(w, encoding="utf-8"))["rows"]}
+            self.assertEqual(rows["SAP.DE"][:5], ["SAP.DE", "SAP SE", 11.0, 10.0, "EUR"])
+            self.assertEqual(rows["SHEL.L"][4], "GBp")
+            self.assertEqual(rows["7203.T"][1:5], ["7203.T", 11.0, 10.0, "JPY"])
+
+    def test_top_250_coins(self):
+        import universe
+        arr = [{"id": f"coin-{i}", "symbol": f"c{i}", "name": f"Coin {i}", "current_price": 1.5 + i, "market_cap": 1e9 - i, "total_volume": 5e6,
+                "market_cap_rank": i + 1, "price_change_percentage_1h_in_currency": 0.1234, "price_change_percentage_24h_in_currency": -2.345,
+                "price_change_percentage_7d_in_currency": 10.0, "sparkline_in_7d": {"price": [1 + j / 100 for j in range(168)]}} for i in range(250)]
+        arr.append({"id": "nopx", "symbol": "np", "current_price": None})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "c.json")
+            self.assertEqual(universe.build_crypto(NOW, path, lambda u, **k: arr), 250)
+            d = json.load(open(path, encoding="utf-8"))
+            r = d["rows"][3]
+            self.assertEqual(r[:10], ["C3", "Coin 3", 4.5, 0.12, -2.35, 10.0, 1e9 - 3, 5e6, 4, "coin-3"])
+            self.assertTrue(40 <= len(r[10]) <= 44 and r[10][-1] == 2.67)
+            self.assertEqual(universe.build_crypto(NOW + timedelta(minutes=3), path, lambda u, **k: 1 / 0), 0)
+
+    def test_bot_runs_the_markets_builder(self):
+        import news_bot
+        self.assertIn("docs/universe", news_bot.DATA_PATHS)
+        with open(os.path.join(os.path.dirname(HERE), "news_bot.py"), encoding="utf-8") as f:
+            self.assertIn('("universe", ', f.read())
 
 
 if __name__ == "__main__":
