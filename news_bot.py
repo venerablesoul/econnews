@@ -207,7 +207,7 @@ def parse_feed(raw: bytes):
     for el in root.iter():
         if _local(el.tag) not in ("item", "entry"):
             continue
-        title = link = summary = date = ""
+        title = link = summary = date = site = ""
         cats = []
         for ch in el:
             name = _local(ch.tag)
@@ -227,6 +227,8 @@ def parse_feed(raw: bytes):
                 cats.append(_text(ch) or ch.get("term") or "")
             elif name == "guid" and not link and (ch.get("isPermaLink") or "true") == "true":
                 link = _text(ch)
+            elif name == "source" and ch.get("url"):
+                site = (urllib.parse.urlparse(ch.get("url").strip()).hostname or "").lower()
         if title:
             items.append({
                 "title": _clean(title),
@@ -234,6 +236,7 @@ def parse_feed(raw: bytes):
                 "summary": _clean(summary)[:500],
                 "published": _parse_date(date),
                 "categories": [c.strip() for c in cats if c],
+                "site": site,
             })
     return items
 
@@ -257,7 +260,7 @@ def load_source(src):
 # Selection, scoring, de-duplication
 # ----------------------------------------------------------------------------
 GN_SUFFIX = re.compile(r"\s+[-–—]\s+(Reuters|Bloomberg(?:\.com)?|Bloomberg News|BNN Bloomberg)\s*$", re.I)
-GN_ANY_SUFFIX = re.compile(r"\s+[-–—]\s+[^-–—]{2,60}$")
+GN_ANY_SUFFIX = re.compile(r"\s+[-–—]\s+(?:(?!\s[-–—]\s).){2,60}$")
 
 NOISE = re.compile(r"(?<![\w])(kill(?:s|ed|ing)?|gunm[ae]n|shooting|murder\w*|stabb\w*|surgery|"
                    r"dies|died|funeral|убил\w*|убит\w*|погиб\w*|стрельб\w*|операци[яюи] на)(?![\w])", re.I)
@@ -315,8 +318,10 @@ def make_lead(title: str, summary: str, link: str) -> str:
 
 def evaluate(src, it):
     title = GN_SUFFIX.sub("", it["title"])
-    if "news.google.com" in (it["link"] or ""):
+    if "news.google.com" in (it["link"] or "") and title == it["title"]:
         title = GN_ANY_SUFFIX.sub("", title)
+    if src.get("hosts") and it.get("site") and it["site"] not in src["hosts"]:
+        return None
     if len(title.split()) < 3:
         return None
     if src.get("categories") and it["categories"]:

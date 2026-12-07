@@ -464,6 +464,34 @@ class SourceBackup(unittest.TestCase):
             self.assertEqual(f.call_count, 1)
 
 
+class GoogleNewsTitles(unittest.TestCase):
+    def story(self, name, title, site=""):
+        import news_bot
+        src = next(x for x in news_bot.SOURCES if x["name"] == name)
+        it = {"title": title, "link": "https://news.google.com/rss/articles/x", "summary": "", "published": None, "categories": [], "site": site}
+        return news_bot.evaluate(src, it)
+
+    def test_publisher_trimmed_once_even_with_a_hyphen_in_its_name(self):
+        s = self.story("RBC", "Минфин и ЦБ обсудили ключевую ставку и бюджет — главное - РБК Бизнес-среда", "www.rbc.ru")
+        self.assertEqual(s["title"], "Минфин и ЦБ обсудили ключевую ставку и бюджет — главное")
+        s = self.story("Reuters", "Oil prices fall - traders eye OPEC supply cuts - Reuters")
+        self.assertEqual(s["title"], "Oil prices fall - traders eye OPEC supply cuts")
+
+    def test_only_federal_rbc_through_google_news(self):
+        title = "ЦБ сохранил ключевую ставку, инфляция замедлилась - РБК"
+        self.assertIsNotNone(self.story("RBC", title, "www.rbc.ru"))
+        self.assertIsNotNone(self.story("RBC", title, ""))
+        self.assertIsNone(self.story("RBC", title, "rostov.rbc.ru"))
+        self.assertIsNotNone(self.story("Kommersant", title, "rostov.rbc.ru"))
+
+    def test_publisher_site_read_from_the_feed(self):
+        import news_bot
+        rss = """<rss><channel><item><title>A b c - РБК</title><link>https://news.google.com/rss/articles/a</link>
+<source url="https://www.rbc.ru">РБК</source></item><item><title>D e f - РБК Ростов</title><link>https://news.google.com/rss/articles/b</link>
+<source url="https://Rostov.rbc.ru/ ">РБК Ростов</source></item><item><title>G h i</title><link>https://www.rbc.ru/x</link></item></channel></rss>"""
+        self.assertEqual([i["site"] for i in news_bot.parse_feed(rss.encode())], ["www.rbc.ru", "rostov.rbc.ru", ""])
+
+
 class TranslationRecovery(unittest.TestCase):
     def setUp(self):
         import news_bot

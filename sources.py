@@ -35,7 +35,7 @@ SOURCES = [
     # ---------- Россия (немного) ----------
     {"name": "Kommersant", "url": "https://www.kommersant.ru/RSS/section-economics.xml", "kind": "econ", "tier": 1},
     {"name": "RBC", "url": "https://rssexport.rbc.ru/rbcnews/news/30/full.rss", "kind": "general", "tier": 0,
-     "categories": ["Экономика", "Финансы", "Бизнес"],
+     "categories": ["Экономика", "Финансы", "Бизнес"], "hosts": ["www.rbc.ru", "rbc.ru"],
      "backup": GN_RU + quote("site:rbc.ru (экономика OR ЦБ OR ставка OR рубль OR инфляция OR нефть OR газ OR бюджет OR Минфин "
                              "OR биржа OR акции OR санкции OR банк OR ВВП OR курс) when:1d")},
 ]
