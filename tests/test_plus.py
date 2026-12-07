@@ -199,7 +199,7 @@ class Markets(unittest.TestCase):
         import universe
         rows = [("AAPL", "Apple Inc. Common Stock"), ("GOOG", "Alphabet Inc. Class C Capital Stock"), ("TSM", "Taiwan Semiconductor Manufacturing Company Ltd. "
                  "American Depositary Shares each representing five ordinary shares"), ("MPLX", "MPLX LP Common Units Representing Limited Partner Interests"),
-                ("EVRLW", "Everli Global Holdings Inc.  Warrant"), ("AFJKR", "Aimei Health Technology Co. Ltd Right"), ("GTENU", "Gores Holdings X Inc. Units"),
+                ("EVRLW", "Everli Global Holdings Inc.  Warrant"), ("AFJKR", "Aimei Health Technology Co. Ltd Right"), ("BACCR", "Blue Acquisition Corp. Right "), ("BSAAU", "BEST SPAC I Acquisition Corp. Unit  "), ("GTENU", "Gores Holdings X Inc. Units"),
                 ("GOOGM", "Alphabet Inc. Depositary Shares representing a 1/20th Interest in a Share of Series A Mandatory Convertible Preferred Stock"),
                 ("TBB", "AT&T Inc. 5.350% Global Notes due 2066"), ("CCZ", "Comcast Holdings ZONES"), ("SOMN", "Southern Company (The) 2025 Series A Corporate Units"),
                 ("HBANL", "Huntington Bancshares Incorporated Depositary Shares Each Representing a 1/40th Interest in a Share of 6.875% Series J")]

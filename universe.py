@@ -127,7 +127,7 @@ def parse_nasdaq(payloads):
     for x, payload in payloads.items():
         for r in nasdaq_rows(payload):
             s = str(r.get("symbol") or "").strip().upper().replace("/", ".")
-            if not US_SYM.match(s) or s in seen or NOT_STOCK.search(str(r.get("name") or "")):
+            if not US_SYM.match(s) or s in seen or NOT_STOCK.search(str(r.get("name") or "").strip()):
                 continue
             px = _num(r.get("lastsale"), 4)
             if not px:
