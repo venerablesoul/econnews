@@ -39,7 +39,9 @@ def _ratio(v):
 def parse(qs):
     sd, ks, th, pr = qs.get("summaryDetail") or {}, qs.get("defaultKeyStatistics") or {}, qs.get("topHoldings") or {}, qs.get("price") or {}
     eq = th.get("equityHoldings") or {}
-    pe = _raw(sd, "trailingPE") or _ratio(_raw(eq, "priceToEarnings"))
+    sane = lambda v: v if v is not None and 3 <= v <= 200 else None
+    pt, ph = sane(_raw(sd, "trailingPE")), sane(_ratio(_raw(eq, "priceToEarnings")))
+    pe = ph if pt and ph and max(pt, ph) / min(pt, ph) > 2 else pt or ph
     y = _raw(sd, "yield") if _raw(sd, "yield") is not None else _raw(sd, "trailingAnnualDividendYield")
     ch = _raw(pr, "regularMarketChangePercent")
     out = {"pe": round(pe, 2) if pe else None, "pb": _ratio(_raw(eq, "priceToBook")), "ps": _ratio(_raw(eq, "priceToSales")),

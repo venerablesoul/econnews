@@ -123,6 +123,15 @@ async function cryptoQuotes(syms) {
   }
 }
 
+async function siteMoex(env) {
+  const d = await pageJSON(env, "moex.json");
+  if (!d || !(Date.now() - Date.parse(d.updated) < 4 * 864e5)) throw new Error("MOEX file is old");
+  const out = {};
+  for (const r of (d && d.rows) || []) if (r.s && r.px) out[r.s] = { px: r.px, ch: r.ch, name: r.n, lot: r.lot, cur: "₽", src: "bot", h: r.h, l: r.l, t: d.updated };
+  if (!Object.keys(out).length) throw new Error("no MOEX file yet");
+  return out;
+}
+
 async function moexQuotes(syms) {
   const url = ISS + "/engines/stock/markets/shares/boards/TQBR/securities.json?iss.meta=off&iss.only=securities,marketdata" +
     "&securities=" + syms.join(",") + "&securities.columns=SECID,SHORTNAME,PREVPRICE,LOTSIZE" +
@@ -165,7 +174,7 @@ export async function getQuotes(env, inputs) {
     for (const p of cr) if (m[p.s]) out[p.key] = { key: p.key, kind: "crypto", name: p.s + "/USDT", ...m[p.s] };
   }).catch(fail(cr, "crypto")));
   const mo = by("moex");
-  if (mo.length) jobs.push(moexQuotes(mo.map((p) => p.s)).then((m) => {
+  if (mo.length) jobs.push(moexQuotes(mo.map((p) => p.s)).catch((e) => siteMoex(env).catch(() => { throw e; })).then((m) => {
     for (const p of mo) if (m[p.s]) out[p.key] = { key: p.key, kind: "moex", ...m[p.s], name: m[p.s].name || p.s };
   }).catch(fail(mo, "moex")));
   const mk = by("mkt");

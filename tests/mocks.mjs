@@ -144,6 +144,7 @@ export function route(url, init) {
     if (p.endsWith("/klines")) return closes.map((c, i) => [1700000000000 + i * 864e5, String(c), String(c + 1), String(c - 1), String(c), "10"]);
   }
   if (u.host === "iss.moex.com") {
+    if (flags.failIss) return { __status: 526 };
     if (p.includes("/candles.json")) {
       return { candles: { columns: ["open", "close", "high", "low", "value", "volume", "begin", "end"],
         data: closes.slice(0, 120).map((c, i) => [c, c, c + 1, c - 1, 0, 100, `2026-0${1 + Math.floor(i / 30)}-${String(1 + (i % 28)).padStart(2, "0")} 00:00:00`, ""]) } };

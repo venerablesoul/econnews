@@ -51,6 +51,36 @@ def gamma_only(S, K, T, sig, r=0.0):
     return npdf(d1) / (S * sig * sq)
 
 
+def placeholder(iv):
+    return iv is not None and any(abs(iv * (1 << k) - 1) < 1e-3 for k in range(1, 18))
+
+
+def bs_price(S, K, T, s, r, call):
+    sq = math.sqrt(T)
+    d1 = (math.log(S / K) + (r + 0.5 * s * s) * T) / (s * sq)
+    d2 = d1 - s * sq
+    disc = math.exp(-r * T)
+    return S * ncdf(d1) - K * disc * ncdf(d2) if call else K * disc * ncdf(-d2) - S * ncdf(-d1)
+
+
+def solve_iv(price, S, K, T, r, call):
+    if price is None or not (price > 0 and S > 0 and K > 0 and T > 0):
+        return None
+    floor = max(0.0, S - K * math.exp(-r * T)) if call else max(0.0, K * math.exp(-r * T) - S)
+    if price <= floor * 1.0005 or bs_price(S, K, T, IV_MAX, r, call) < price:
+        return None
+    lo, hi = IV_MIN, IV_MAX
+    if bs_price(S, K, T, lo, r, call) > price:
+        return None
+    for _ in range(80):
+        m = (lo + hi) / 2
+        if bs_price(S, K, T, m, r, call) > price:
+            hi = m
+        else:
+            lo = m
+    return (lo + hi) / 2
+
+
 def sig(x, n=4):
     if x is None or x != x or x in (float("inf"), float("-inf")):
         return None
@@ -131,6 +161,12 @@ def analyze(chain, S, now, size=100.0, r=0.0, band=0.1, kind="equity", max_strik
     for o in chain:
         if o["k"] > 0:
             by_exp.setdefault(o["exp"], []).append(o)
+    if kind != "crypto":
+        for opts in by_exp.values():
+            bad = [o for o in opts if placeholder(o["iv"])]
+            if len(bad) * 2 >= len(opts):
+                for o in bad:
+                    o["iv"] = solve_iv(mid(o), o.get("S") or S, o["k"], o["T"], r, o["cp"] == "C")
     exps = sorted(by_exp)
     if not exps or not S:
         raise ValueError("no options")
@@ -351,18 +387,21 @@ def write(sym, snap, now, src, extra=None, out_dir=None, hist_dir=None, intra_da
     h = load(path)
     S = snap["px"]
     day = session_day(now, snap.get("kind"))
+    trading = (lambda d: True) if snap.get("kind") == "crypto" else (lambda d: bool(d) and datetime.fromisoformat(d).weekday() < 5)
+    if not trading(day):
+        return doc
     near = [(k, n) for k, n in zip(snap["k"], [(c or 0) + (p or 0) for c, p in zip(snap["gc"], snap["gp"])])
             if abs(k / S - 1) <= intra_band]
     lv, em = snap["levels"], snap["em"]
     pt = {"t": now.isoformat(), "day": day, "px": S, "k": [k for k, _ in near], "g": [sig(n, 3) for _, n in near],
           "zero": lv.get("zero"), "cw": lv.get("cwall"), "pw": lv.get("pwall"), "gex": snap["tot"].get("gex"),
           "iv": em.get("iv30"), "st": em.get("straddle_pct")}
-    intra = [x for x in h.get("intra") or [] if x.get("t", "") < pt["t"]] + [pt]
+    intra = [x for x in h.get("intra") or [] if x.get("t", "") < pt["t"] and trading(x.get("day"))] + [pt]
     days_kept = sorted({x.get("day") for x in intra})[-intra_days:]
     intra = [x for x in intra if x.get("day") in days_kept][-400:]
     row = {"d": day, "px": S, "gex": snap["tot"].get("gex"), "zero": lv.get("zero"), "cw": lv.get("cwall"),
            "pw": lv.get("pwall"), "iv": em.get("iv30"), "em": em.get("d1_pct")}
-    days = [x for x in h.get("days") or [] if x.get("d") != day] + [row]
+    days = [x for x in h.get("days") or [] if x.get("d") != day and trading(x.get("d"))] + [row]
     days.sort(key=lambda x: x["d"])
     dump(path, {"s": sym, "updated": now.isoformat(), "intra": intra, "days": days[-keep_days:]})
     return doc

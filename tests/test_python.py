@@ -1323,6 +1323,22 @@ class DealerPositioning(unittest.TestCase):
         self.assertAlmostEqual(s["em"]["iv30"], 0.25, places=3)
         self.assertAlmostEqual(s["em"]["d1"], 100 * 0.25 / math.sqrt(252), places=2)
 
+    def test_placeholder_volatilities_are_solved_from_prices(self):
+        import gex
+        now = datetime(2026, 12, 5, 21, tzinfo=timezone.utc)
+        S, out, fake = 7300.0, [], [0.5, 0.25, 0.125, 0.0625, 0.03125, 0.015625]
+        for exp, days in (("2026-12-08", 3), ("2026-12-19", 14), ("2027-01-16", 42)):
+            T = days / 365
+            for i, k in enumerate(range(6900, 7701, 50)):
+                for cp in "CP":
+                    px = gex.bs_price(S, k, T, 0.2, 0.04, cp == "C")
+                    out.append(gex.option(exp, cp, k, T, oi=100 + i, iv=fake[i % len(fake)], bid=0, ask=0, last=round(px, 2), S=S))
+        s = gex.analyze(out, S, now, size=100, r=0.04, band=0.1)
+        self.assertAlmostEqual(s["em"]["iv30"], 0.2, delta=0.01)
+        self.assertTrue(all(abs(t[2] - 0.2) < 0.02 for t in s["term"]))
+        self.assertTrue(gex.placeholder(0.015625) and gex.placeholder(0.5) and not gex.placeholder(0.2345) and not gex.placeholder(1.0))
+        self.assertAlmostEqual(gex.solve_iv(gex.bs_price(100, 105, 0.3, 0.37, 0.02, False), 100, 105, 0.3, 0.02, False), 0.37, places=5)
+
     def test_history_keeps_sessions(self):
         import gex
         with tempfile.TemporaryDirectory() as d:
@@ -1333,9 +1349,17 @@ class DealerPositioning(unittest.TestCase):
                     s = gex.analyze(self.chain(now), 100.0 + day, now, band=0.2)
                     gex.write("XYZ", s, now, "test", out_dir=d, intra_days=3)
             h = gex.load(os.path.join(d, "hist", "XYZ.json"))
-            self.assertEqual(sorted({x["day"] for x in h["intra"]}), ["2026-10-16", "2026-10-17", "2026-10-18"])
-            self.assertEqual(len(h["days"]), 7)
-            self.assertEqual(h["days"][-1]["px"], 106.0)
+            self.assertEqual(sorted({x["day"] for x in h["intra"]}), ["2026-10-14", "2026-10-15", "2026-10-16"])
+            self.assertEqual([x["d"] for x in h["days"]], ["2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16"])
+            self.assertEqual(h["days"][-1]["px"], 104.0)
+            self.assertEqual(gex.load(os.path.join(d, "XYZ.json"))["px"], 106.0)
+            old = gex.load(os.path.join(d, "hist", "XYZ.json"))
+            old["days"].append({"d": "2026-10-17", "px": 1}); old["intra"].append({"t": "2026-10-17T15:00:00+00:00", "day": "2026-10-17"})
+            gex.dump(os.path.join(d, "hist", "XYZ.json"), old)
+            now = datetime(2026, 10, 19, 15, tzinfo=timezone.utc)
+            gex.write("XYZ", gex.analyze(self.chain(now), 101.0, now, band=0.2), now, "test", out_dir=d, intra_days=3)
+            h = gex.load(os.path.join(d, "hist", "XYZ.json"))
+            self.assertNotIn("2026-10-17", [x["d"] for x in h["days"]] + [x["day"] for x in h["intra"]])
             self.assertEqual(gex.load(os.path.join(d, "XYZ.json"))["src"], "test")
         self.assertEqual(gex.session_day(datetime(2026, 7, 1, 2, tzinfo=timezone.utc), "equity"), "2026-06-30")
         self.assertEqual(gex.session_day(datetime(2026, 12, 1, 4, 30, tzinfo=timezone.utc), "equity"), "2026-11-30")
@@ -1832,6 +1856,11 @@ class MapsAndMonitorsData(unittest.TestCase):
         self.assertEqual(r["rytd"], 14.32)
         r2 = wpe.parse({"topHoldings": {"equityHoldings": {"priceToEarnings": {"raw": 0.05}}}})
         self.assertEqual(r2["pe"], 20.0)
+        hold = lambda pe, h: {"summaryDetail": {"trailingPE": {"raw": pe}}, "topHoldings": {"equityHoldings": {"priceToEarnings": {"raw": h}} if h else {}}}
+        self.assertEqual(wpe.parse(hold(0.24, 0.1))["pe"], 10.0)
+        self.assertEqual(wpe.parse(hold(4.34, 0.07))["pe"], 14.29)
+        self.assertIsNone(wpe.parse(hold(0.24, None))["pe"])
+        self.assertEqual(wpe.parse(hold(17.2, 0.06))["pe"], 17.2)
         self.assertIsNone(r2["dy"])
 
         class S:

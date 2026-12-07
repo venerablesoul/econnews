@@ -587,10 +587,18 @@ function siteCompany(sym){
   });
 }
 tabs($('des-tabs'), 't', function(t){ des.tab = t; renderDes() });
+function symAsk(box, go){
+  var f = el('form', 'frm'), i = el('input', 't'); f.autocomplete = 'off';
+  i.placeholder = TX('ticker'); i.style.width = '170px'; f.appendChild(i);
+  var b = el('button', 'btn solid', 'GO'); b.type = 'submit'; f.appendChild(b);
+  f.onsubmit = function(e){ e.preventDefault(); if (i.value.trim()) go(i.value.trim()) };
+  clear(box).appendChild(f);
+  setTimeout(function(){ if (!T.isMobile()) i.focus() }, 0);
+}
 function renderDes(){
   var box = $('des-body');
   var d = des.data;
-  if (!d) { if (!des.sym) return; return }
+  if (!d) { if (!des.sym) symAsk(box, function(s){ openDes(s) }); return }
   var p = d.profile || {}, q = d.quote || {};
   $('des-title').textContent = (p.name || d.s) + ' · ' + d.s;
   $('des-sub').textContent = q.px != null ? (d.kind === 'moex' ? '' : '$') + price(q.px) + (d.kind === 'moex' ? ' ₽' : '') + ' ' + pct(q.ch) : '';
@@ -1039,7 +1047,7 @@ function renderHP(){
   $('hp-code').textContent = hp.tab;
   if (!T.api()) return noApi(box, TX('m_hp'));
   if (hp.tab === 'COMP') return renderComp(box);
-  if (!hp.sym) { clear(box); $('hp-title').textContent = TX('hp_x'); return }
+  if (!hp.sym) { $('hp-title').textContent = TX('hp_x'); return symAsk(box, function(s){ openHP(s) }) }
   $('hp-title').textContent = TX('hp_x', hp.sym);
   var sym = hp.sym, range = hp.range;
   loading(box, TX('loading_x', sym));

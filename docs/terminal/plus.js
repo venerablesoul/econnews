@@ -677,7 +677,7 @@ function btStats(t, eq, dr, ann){
   var years = (t[t.length - 1] - t[0]) / (365.25 * DAY), end = eq[eq.length - 1] / eq[0], peak = eq[0], mdd = 0;
   eq.forEach(function(v){ if (v > peak) peak = v; mdd = Math.min(mdd, v / peak - 1) });
   var s = sd(dr);
-  return {tot: (end - 1) * 100, cagr: years > 0.05 ? (Math.pow(end, 1 / years) - 1) * 100 : null, mdd: mdd * 100, sharpe: s ? mean(dr) / s * Math.sqrt(ann) : null};
+  return {tot: (end - 1) * 100, cagr: years > 0.05 ? (Math.pow(end, 1 / years) - 1) * 100 : null, mdd: +(mdd * 100).toFixed(3) || 0, sharpe: s ? mean(dr) / s * Math.sqrt(ann) : null};
 }
 var eqbt = saved('pl_eqbt', {s: 'SPY', st: 'sma2', a: '50', b: '200', r: '5y', fee: '5'});
 function drawEqbt(box, st, seq){

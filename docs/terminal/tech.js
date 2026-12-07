@@ -605,7 +605,7 @@ function drawTray(box){
     var tb = table([{t: '', l: true}].concat(PERIODS.map(function(p){ return {t: TX('per_' + p)} })));
     rows.forEach(function(r){
       var tr = el('tr', 'row'); tr.appendChild(td(r.name || r.s, 'l tkc'));
-      PERIODS.forEach(function(p){ var v = r.r ? r.r[p] : null; var c_ = td(v == null ? '—' : pct(v, 1), 'num ' + cls(v)); if (v != null) { c_.style.background = F.heat(v / (/^(1d|1w)$/.test(p) ? 1 : /^(mtd|1m|qtd)$/.test(p) ? 3 : 10), 1); c_.style.color = '#fff' } tr.appendChild(c_) });
+      PERIODS.forEach(function(p){ var v = r.r ? r.r[p] : null; if (v != null && !isFinite(v)) v = null; var c_ = td(v == null ? '—' : pct(v, 1), 'num ' + cls(v)); if (v != null) { c_.style.background = F.heat(v / (/^(1d|1w)$/.test(p) ? 1 : /^(mtd|1m|qtd)$/.test(p) ? 3 : 10), 1); c_.style.color = '#fff' } tr.appendChild(c_) });
       tr.onclick = function(){ openTech('TECH', r.s) };
       tb.body.appendChild(tr);
     });

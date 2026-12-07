@@ -112,6 +112,23 @@ await test("portfolio: one position per instrument with the average price", () =
     [{ s: "AAPL", q: 20, c: 150 }]);
 });
 
+await test("/api/quote: Moscow Exchange falls back to the bot's fresh file, never to an old one", async () => {
+  const { moexJson } = await import("./mocks.mjs");
+  const keep = moexJson.updated;
+  flags.failIss = true;
+  const realNow = Date.now;
+  try {
+    moexJson.updated = new Date(Date.now() - 9 * 864e5).toISOString();
+    let q = (await api("/api/quote?s=SBER,LKOH")).json.quotes;
+    assert.match(q["MOEX:SBER"].error, /526/);
+    Date.now = () => realNow() + 120e3;
+    moexJson.updated = new Date(Date.now() - 3600e3).toISOString();
+    q = (await api("/api/quote?s=SBER,GAZP")).json.quotes;
+    assert.equal(q["MOEX:SBER"].src, "bot");
+    assert.equal(q["MOEX:SBER"].px, moexJson.rows.find((r) => r.s === "SBER").px);
+  } finally { Date.now = realNow; flags.failIss = false; moexJson.updated = keep; }
+});
+
 await test("/api/quote: US stocks, crypto, Moscow Exchange, oil", async () => {
   const r = await api("/api/quote?s=AAPL,BTC,SBER,oil,ZZZZ");
   assert.equal(r.json.ok, true);
