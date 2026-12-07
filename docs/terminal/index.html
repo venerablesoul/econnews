@@ -1267,7 +1267,17 @@ function drawOwn(points, label){
   var box = $('ownc'); if (!box) return;
   box.innerHTML = '';
   var cv = document.createElement('canvas'); box.appendChild(cv);
-  var w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
+  paintOwn(cv, box.clientWidth, box.clientHeight, points, label);
+}
+function chartPicture(w, h){
+  var label = ($('chart-title').textContent || '').replace(TX('chart_prefix'), '');
+  return new Promise(function(res){
+    var t = setTimeout(function(){ res(null) }, 5000);
+    ownSeries(curChart, function(p){ clearTimeout(t); var cv = document.createElement('canvas'); paintOwn(cv, w, h, p, label); res(cv) });
+  });
+}
+function paintOwn(cv, w, h, points, label){
+  if (!w || !h) return;
   var dpr = window.devicePixelRatio || 1; cv.width = w * dpr; cv.height = h * dpr;
   var g = cv.getContext('2d'); g.scale(dpr, dpr);
   if (!points || points.length < 2) { g.fillStyle = '#5d6778'; g.font = '12px ' + getComputedStyle(document.body).fontFamily; g.fillText(TX('own_nodata') + label, 12, 24); return }
@@ -1686,7 +1696,7 @@ window.TERM = {
   $: $, el: el, store: store, fmt: fmt, pct: pct, cls: cls, hm: hm, dayLabel: dayLabel, spark: spark, flash: flash,
   MSK: MSK, Q: Q, C: C, CMDS: CMDS, SUFFIX: SUFFIX, TV: TV, ALIAS: ALIAS, COINS: COINS,
   data: function(){ return data }, setData: function(d){ data = d }, renderNews: renderNews, renderEco: renderEco,
-  show: show, isMobile: isMobile, openChart: openChart, tvSym: tvSym, runSymbol: runSymbol, runCommand: runCommand,
+  show: show, isMobile: isMobile, openChart: openChart, chartPicture: chartPicture, tvSym: tvSym, runSymbol: runSymbol, runCommand: runCommand,
   openOverlay: openOverlay, curChart: function(){ return curChart },
   api: function(){ return API }, loadConfig: loadConfig, pickApi: pickApi,
   newsTopic: function(pred, label, query){ show('p-news'); newsPred = pred; newsPredLabel = label; $('nq').value = query || ''; newsQuery = query || ''; setNewsFilter(pred ? 'pred' : 'all') },

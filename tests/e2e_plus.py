@@ -333,6 +333,32 @@ def run():
 
         caps = page.eval_on_selector_all("#mkt td.nm small, #mkt .sec small b", "es => es.map(e => e.textContent)")
         check("WEI: captions under names and in group headers are in place", all(x in caps for x in ("US", "Germany", "$", "$ per €", "$/bbl", "points · daily change", "rate · daily change")), caps)
+        # ---------------- GRAB: a picture of the page, never a screen recording ----------------
+        import io, base64
+        from PIL import Image, ImageChops, ImageStat
+        page.evaluate("() => { window.__rec = 0; if (navigator.mediaDevices) navigator.mediaDevices.getDisplayMedia = () => { window.__rec++; return Promise.reject(new Error('recording')) } }")
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
+        real = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+        with page.expect_download() as dl:
+            cmd(page, "GRAB")
+        got = Image.open(dl.value.path()).convert("RGB")
+        diff = ImageStat.Stat(ImageChops.difference(real, got)).mean
+        check("GRAB: a PNG of the screen without starting a screen recording", page.evaluate("window.__rec") == 0 and got.size == real.size
+              and dl.value.suggested_filename.startswith("terminal-") and max(diff) < 12, (got.size, real.size, diff))
+        tv = page.evaluate("""() => { const o = document.getElementById('ownc'), t = document.getElementById('tvc'); if (!o || !t) return null;
+          o.style.display = 'none'; t.style.display = 'block';
+          t.innerHTML = '<div style="position:absolute;inset:0"><iframe style="width:100%;height:100%;border:0" srcdoc="<body style=background:#123></body>"></iframe></div>';
+          const r = t.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height] }""")
+        if tv:
+            page.wait_for_timeout(400)
+            data = page.evaluate("() => PLUS.shot().then(b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b) }))")
+            pic = Image.open(io.BytesIO(base64.b64decode(data.split(",")[1]))).convert("RGB")
+            box = pic.crop((int(tv[0] - tv[2] / 3), int(tv[1] - tv[3] / 3), int(tv[0] + tv[2] / 3), int(tv[1] + tv[3] / 3)))
+            cols = {c for _, c in box.getcolors(1 << 20)}
+            check("GRAB: the TradingView frame becomes the built-in chart of the same symbol", (17, 34, 51) not in cols and any(c[1] > 150 and c[0] < 100 for c in cols), len(cols))
+            page.evaluate("() => { document.getElementById('tvc').innerHTML = ''; document.getElementById('ownc').style.display = '' }")
+
         cmd(page, "HELP")
         help_t = page.inner_text("#help-t")
         help_all = page.inner_text("#ov-help")

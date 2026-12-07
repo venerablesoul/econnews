@@ -879,25 +879,187 @@ function toast(text, err){
   t.textContent = text; t.classList.toggle('bad', !!err); t.classList.add('on');
   clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove('on') }, 3500);
 }
-function grab(){
-  var md = navigator.mediaDevices;
-  if (!md || !md.getDisplayMedia) return toast(TX('pl_grab_no'), true);
-  var opts = {video: {displaySurface: 'browser'}, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include'};
-  md.getDisplayMedia(opts).then(function(stream){
-    var v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = stream;
-    var stop = function(){ stream.getTracks().forEach(function(x){ x.stop() }) };
-    return v.play().then(function(){ return new Promise(function(r){ setTimeout(r, 350) }) }).then(function(){
-      var c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
-      c.getContext('2d').drawImage(v, 0, 0); stop();
-      return new Promise(function(res, rej){ c.toBlob(function(b){ b ? res(b) : rej(new Error('PNG')) }, 'image/png') });
-    }, function(e){ stop(); throw e }).then(function(b){
-      var n = new Date(), p = function(x){ return (x < 10 ? '0' : '') + x };
-      var name = 'terminal-' + n.getFullYear() + p(n.getMonth() + 1) + p(n.getDate()) + '-' + p(n.getHours()) + p(n.getMinutes()) + p(n.getSeconds()) + '.png';
-      var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click();
-      setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove() }, 2000);
-      toast(TX('pl_grab_ok') + ' ' + name);
+var SHOT = {
+  inter: function(a, b){ var x = Math.max(a.l, b.l), y = Math.max(a.t, b.t), r = Math.min(a.r, b.r), d = Math.min(a.b, b.b); return {l: x, t: y, r: Math.max(x, r), b: Math.max(y, d)} },
+  empty: function(c){ return c.r - c.l < 0.5 || c.b - c.t < 0.5 },
+  px: function(v){ return parseFloat(v) || 0 },
+  clean: function(src){
+    try { var t = document.createElement('canvas'); t.width = t.height = 1; var g = t.getContext('2d'); g.drawImage(src, 0, 0, 1, 1); g.getImageData(0, 0, 1, 1); return true } catch(e){ return false }
+  },
+  svgImage: function(svg){
+    var copy = svg.cloneNode(true), a = [svg].concat([].slice.call(svg.querySelectorAll('*'))), b = [copy].concat([].slice.call(copy.querySelectorAll('*')));
+    a.forEach(function(e, i){
+      var cs = getComputedStyle(e);
+      ['fill', 'stroke', 'stroke-width', 'opacity', 'fill-opacity', 'stroke-opacity', 'font-size', 'font-family', 'font-weight'].forEach(function(k){ var v = cs.getPropertyValue(k); if (v) b[i].setAttribute(k, v) });
     });
-  }).catch(function(e){ if (!e || e.name !== 'NotAllowedError' && e.name !== 'AbortError') toast(TX('load_fail') + (e && e.message || e), true) });
+    var r = svg.getBoundingClientRect();
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); copy.setAttribute('width', r.width); copy.setAttribute('height', r.height);
+    var img = new Image();
+    return new Promise(function(res){
+      var done = function(ok){ res(ok ? img : null) };
+      img.onload = function(){ done(SHOT.clean(img)) }; img.onerror = function(){ done(false) }; setTimeout(function(){ done(false) }, 3000);
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+    });
+  }
+};
+function shot(){
+  var W = window.innerWidth, H = window.innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  var cv = document.createElement('canvas'); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  var g = cv.getContext('2d'); if (!g) return Promise.reject(new Error('canvas'));
+  var view = {l: 0, t: 0, r: W, b: H}, svgs = new Map(), later = [], range = document.createRange(), seq = 0, ell = null;
+  var vis = function(cs){ return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity !== 0 };
+  [].slice.call(document.querySelectorAll('svg')).forEach(function(e){
+    var r = e.getBoundingClientRect(); if (r.width && r.height && r.bottom > 0 && r.top < H && r.right > 0 && r.left < W && !e.closest('svg svg')) svgs.set(e, null);
+  });
+  var loads = [], frames = new Map(); svgs.forEach(function(_, e){ loads.push(SHOT.svgImage(e).then(function(img){ svgs.set(e, img) })) });
+  [].slice.call(document.querySelectorAll('#tvc iframe')).forEach(function(f){
+    var r = f.getBoundingClientRect(); if (!r.width || !r.height || !T.chartPicture || r.bottom < 0 || r.top > H) return;
+    loads.push(T.chartPicture(r.width, r.height).then(function(c){ if (c) frames.set(f, c) }, function(){}));
+  });
+
+  function clipTo(c){ g.beginPath(); g.rect(c.l, c.t, c.r - c.l, c.b - c.t); g.clip() }
+  function box(r, cs){
+    var bg = cs.backgroundColor, rad = SHOT.px(cs.borderTopLeftRadius);
+    if (bg && !/rgba\(.*,\s*0\)$|transparent/.test(bg)) {
+      g.fillStyle = bg; g.beginPath();
+      if (rad && g.roundRect) g.roundRect(r.left, r.top, r.width, r.height, Math.min(rad, r.width / 2, r.height / 2)); else g.rect(r.left, r.top, r.width, r.height);
+      g.fill();
+    }
+    var bw = SHOT.px(cs.borderTopWidth), bc = cs.borderTopColor;
+    if (rad && g.roundRect && bw && cs.borderTopStyle !== 'none' && ['Right', 'Bottom', 'Left'].every(function(k){ return SHOT.px(cs['border' + k + 'Width']) === bw && cs['border' + k + 'Color'] === bc && cs['border' + k + 'Style'] !== 'none' })) {
+      if (/rgba\(.*,\s*0\)$|transparent/.test(bc)) return;
+      g.strokeStyle = bc; g.lineWidth = bw; g.beginPath();
+      g.roundRect(r.left + bw / 2, r.top + bw / 2, r.width - bw, r.height - bw, Math.max(0, Math.min(rad, r.width / 2, r.height / 2) - bw / 2)); g.stroke();
+      return;
+    }
+    [['Top', r.left, r.top, r.width, 0], ['Bottom', r.left, r.bottom, r.width, 0], ['Left', r.left, r.top, 0, r.height], ['Right', r.right, r.top, 0, r.height]].forEach(function(s){
+      var w = SHOT.px(cs['border' + s[0] + 'Width']), st = cs['border' + s[0] + 'Style'], col = cs['border' + s[0] + 'Color'];
+      if (!w || st === 'none' || st === 'hidden' || /rgba\(.*,\s*0\)$|transparent/.test(col)) return;
+      g.fillStyle = col;
+      if (s[0] === 'Top') g.fillRect(s[1], s[2], s[3], w); else if (s[0] === 'Bottom') g.fillRect(s[1], s[2] - w, s[3], w);
+      else if (s[0] === 'Left') g.fillRect(s[1], s[2], w, s[4]); else g.fillRect(s[1] - w, s[2], w, s[4]);
+    });
+  }
+  function font(cs){ return cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily }
+  function caseOf(t, cs){ return cs.textTransform === 'uppercase' ? t.toUpperCase() : cs.textTransform === 'lowercase' ? t.toLowerCase() : t }
+  function line(t, x, y, h, cs, rtl){ g.textAlign = rtl ? 'right' : 'left'; g.fillText(t, x, y + h / 2) }
+  function text(node, cs, clip){
+    var raw = node.nodeValue; if (!raw || !raw.trim()) return;
+    var pre = /^pre/.test(cs.whiteSpace);
+    range.selectNodeContents(node); var rects = range.getClientRects(); if (!rects.length) return;
+    if (rects[0].top > clip.b || rects[rects.length - 1].bottom < clip.t) return;
+    g.save(); clipTo(clip); g.font = font(cs); g.fillStyle = cs.color; g.textBaseline = 'middle';
+    if ('letterSpacing' in g) g.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+    var rtl = cs.direction === 'rtl'; try { g.direction = cs.direction } catch(e){}
+    if (rects.length === 1) {
+      var r0 = rects[0], t0 = caseOf(pre ? raw : raw.replace(/\s+/g, ' ').trim(), cs);
+      if (ell) {
+        var mix = ell.rtl !== rtl || /[\u0590-\u08ff]/.test(t0) !== rtl, over = ell.rtl ? r0.left < ell.edge : r0.right > ell.edge, end;
+        var join = function(x){ ell.x = ell.x == null ? x : ell.rtl ? Math.min(ell.x, x) : Math.max(ell.x, x) };
+        if (over) {
+          var room = ell.rtl ? r0.right - ell.edge : ell.edge - r0.left;
+          if (room <= 0 || mix && room < r0.width / 2) { g.restore(); return }
+          if (mix) { g.beginPath(); g.rect(ell.rtl ? ell.edge : clip.l, clip.t, ell.rtl ? clip.r - ell.edge : ell.edge - clip.l, clip.b - clip.t); g.clip(); join(ell.edge) }
+          else {
+            while (t0 && g.measureText(t0).width > room) t0 = t0.slice(0, -1);
+            t0 = t0.replace(/\s+$/, ''); join(rtl ? r0.right - g.measureText(t0).width : r0.left + g.measureText(t0).width);
+          }
+        } else join(ell.rtl ? r0.left : r0.right);
+      }
+      line(t0, rtl ? r0.right : r0.left, r0.top, r0.height, cs, rtl);
+    } else {
+      var rows = [], m, rx = /\S+\s*/g;
+      while ((m = rx.exec(raw))) {
+        range.setStart(node, m.index); range.setEnd(node, m.index + m[0].replace(/\s+$/, '').length);
+        var rr = range.getClientRects()[0]; if (!rr) continue;
+        var last = rows[rows.length - 1];
+        if (last && Math.abs(last.top - rr.top) < 2) { last.words.push(m[0].trim()); last.left = Math.min(last.left, rr.left); last.right = Math.max(last.right, rr.right) }
+        else rows.push({top: rr.top, h: rr.height, left: rr.left, right: rr.right, words: [m[0].trim()]});
+      }
+      rows.forEach(function(w){ line(caseOf(w.words.join(' '), cs), rtl ? w.right : w.left, w.top, w.h, cs, rtl) });
+      if (ell && rows.length) { var lr = rows[rows.length - 1], e2 = rtl ? Math.max(lr.left, ell.edge) : Math.min(lr.right, ell.edge); ell.x = ell.x == null ? e2 : rtl ? Math.min(ell.x, e2) : Math.max(ell.x, e2) }
+    }
+    g.restore();
+  }
+  function control(e, r, cs, clip){
+    var v = e.tagName === 'SELECT' ? (e.options[e.selectedIndex] || {}).text || '' : e.type === 'checkbox' || e.type === 'radio' || e.type === 'range' ? '' : e.value;
+    var faint = !v && e.placeholder, ts = cs; if (faint) { v = e.placeholder; try { ts = getComputedStyle(e, '::placeholder') } catch(x){} } if (!v) return;
+    g.save(); clipTo(SHOT.inter(clip, {l: r.left, t: r.top, r: r.right, b: r.bottom})); g.font = font(ts); g.fillStyle = ts.color || cs.color;
+    g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(caseOf(String(v), ts), r.left + SHOT.px(cs.paddingLeft) + SHOT.px(cs.borderLeftWidth), r.top + r.height / 2);
+    g.restore();
+  }
+  function paint(e, clip, alpha, root){
+    if (e.id === 'pl-toast') return;
+    var cs = getComputedStyle(e); if (!vis(cs)) return;
+    var pos = cs.position, z = cs.zIndex === 'auto' ? 0 : +cs.zIndex || 0;
+    if (!root && (pos === 'fixed' || pos !== 'static' && cs.zIndex !== 'auto')) { later.push({e: e, clip: pos === 'fixed' ? view : clip, alpha: alpha, z: z, n: seq++}); return }
+    var r = e.getBoundingClientRect(), a = alpha * (+cs.opacity || 1);
+    var me = {l: r.left, t: r.top, r: r.right, b: r.bottom}, here = SHOT.inter(clip, me);
+    g.save(); g.globalAlpha = a;
+    if (!SHOT.empty(here)) {
+      g.save(); clipTo(clip);
+      var bf = /blur\(([\d.]+)px\)/.exec(cs.backdropFilter || cs.webkitBackdropFilter || '');
+      if (bf && 'filter' in g) {
+        var cp = document.createElement('canvas'); cp.width = cv.width; cp.height = cv.height; cp.getContext('2d').drawImage(cv, 0, 0);
+        g.save(); clipTo(here); g.filter = 'blur(' + bf[1] + 'px)'; g.drawImage(cp, 0, 0, W, H); g.restore();
+      }
+      box(r, cs); g.restore();
+      var tag = e.tagName, pb = getComputedStyle(e, '::before');
+      if (pb && /^(""|'')$/.test(pb.content) && /flex/.test(cs.display) && SHOT.px(pb.width) && SHOT.px(pb.height)) {
+        var bw2 = SHOT.px(pb.width), bh2 = SHOT.px(pb.height), bx = r.left + SHOT.px(cs.paddingLeft) + SHOT.px(cs.borderLeftWidth);
+        box({left: bx, top: r.top + (r.height - bh2) / 2, width: bw2, height: bh2, right: bx + bw2, bottom: r.top + (r.height + bh2) / 2}, pb);
+      }
+      if (tag === 'CANVAS' || tag === 'IMG' || tag === 'VIDEO') {
+        g.save(); clipTo(here);
+        if ((tag !== 'IMG' || e.complete && e.naturalWidth) && SHOT.clean(e)) { try { g.drawImage(e, r.left, r.top, r.width, r.height) } catch(x){} }
+        g.restore();
+      } else if (tag === 'IFRAME' && frames.has(e)) {
+        g.save(); clipTo(here); g.fillStyle = getComputedStyle(document.body).backgroundColor; g.fillRect(r.left, r.top, r.width, r.height); g.drawImage(frames.get(e), r.left, r.top, r.width, r.height); g.restore();
+      } else if (tag === 'IFRAME') {
+        g.save(); clipTo(here); g.fillStyle = getComputedStyle(document.body).backgroundColor; g.fillRect(r.left, r.top, r.width, r.height);
+        g.font = '500 13px ' + getComputedStyle(document.body).fontFamily; g.fillStyle = 'rgba(139,149,167,.7)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('TradingView', r.left + r.width / 2, r.top + r.height / 2); g.restore();
+      } else if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') control(e, r, cs, clip);
+      else if (svgs.has(e)) { var im = svgs.get(e); if (im) { g.save(); clipTo(here); g.drawImage(im, r.left, r.top, r.width, r.height); g.restore() } }
+    }
+    if (svgs.has(e) || /^(CANVAS|IMG|VIDEO|IFRAME|INPUT|TEXTAREA|SELECT|SCRIPT|STYLE|TEMPLATE|svg)$/.test(e.tagName)) { g.restore(); return }
+    var inner = cs.overflowX !== 'visible' || cs.overflowY !== 'visible' ? here : clip, dots = null;
+    if (cs.textOverflow === 'ellipsis' && cs.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1 && !SHOT.empty(here)) {
+      g.font = font(cs); var dw = g.measureText('…').width, rtl2 = cs.direction === 'rtl';
+      var edge = rtl2 ? r.left + SHOT.px(cs.paddingLeft) + SHOT.px(cs.borderLeftWidth) + dw : r.right - SHOT.px(cs.paddingRight) - SHOT.px(cs.borderRightWidth) - dw;
+      dots = {edge: edge, dw: dw, rtl: rtl2, x: null, y: r.top, h: r.height, up: ell}; ell = dots;
+    }
+    if (!(SHOT.empty(inner) && inner === here)) [].forEach.call(e.childNodes, function(c){
+      if (c.nodeType === 1) paint(c, inner, a, false);
+      else if (c.nodeType === 3) text(c, cs, inner);
+    });
+    if (dots) {
+      ell = dots.up;
+      var dx = dots.x == null ? dots.edge : dots.rtl ? Math.max(dots.x, dots.edge) : Math.min(dots.x, dots.edge);
+      g.save(); clipTo(here); g.font = font(cs); g.fillStyle = cs.color; g.textBaseline = 'middle'; g.textAlign = dots.rtl ? 'right' : 'left'; g.fillText('…', dx, dots.y + dots.h / 2); g.restore();
+    }
+    g.restore();
+  }
+  return Promise.all(loads).then(function(){
+    g.scale(dpr, dpr);
+    g.fillStyle = getComputedStyle(document.body).backgroundColor || '#000'; g.fillRect(0, 0, W, H);
+    paint(document.body, view, 1, true);
+    while (later.length) {
+      later.sort(function(x, y){ return x.z - y.z || x.n - y.n });
+      var d = later.shift(); paint(d.e, d.clip, d.alpha, true);
+    }
+    return new Promise(function(res, rej){ try { cv.toBlob(function(b){ b ? res(b) : rej(new Error('PNG')) }, 'image/png') } catch(e){ rej(e) } });
+  });
+}
+function grab(){
+  if (!document.createElement('canvas').getContext) return toast(TX('pl_grab_no'), true);
+  shot().then(function(b){
+    var n = new Date(), p = function(x){ return (x < 10 ? '0' : '') + x };
+    var name = 'terminal-' + n.getFullYear() + p(n.getMonth() + 1) + p(n.getDate()) + '-' + p(n.getHours()) + p(n.getMinutes()) + p(n.getSeconds()) + '.png';
+    var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove() }, 2000);
+    toast(TX('pl_grab_ok') + ' ' + name);
+  }).catch(function(e){ toast(TX('load_fail') + (e && e.message || e), true) });
 }
 
 /* ======================= panels and commands ======================= */
@@ -921,6 +1083,6 @@ C['ИНФЛЯЦИЯ'] = C.IFMO; C['РЕЗЕРВЫ'] = C.WIRA; C['ФЬЮЧЕРС�
 C['ИСТОРИЯ'] = C.LAST; C['СНИМОК'] = C.GRAB;
 ['OVME', 'BETA', 'GF', 'EQBT'].forEach(function(k){ T.SUFFIX[k] = 1 });
 
-window.PLUS = {bs: bs, impliedVol: impliedVol, bond: bond, bondYield: bondYield, backtest: backtest, btStats: btStats, positions: positions, regress: regress, align: align,
+window.PLUS = {shot: shot, bs: bs, impliedVol: impliedVol, bond: bond, bondYield: bondYield, backtest: backtest, btStats: btStats, positions: positions, regress: regress, align: align,
   histVol: histVol, remember: remember, FUT: FUT, FXL: FXL, panels: {calc: PCALC, nrg: PNRG, glob: PGLOB, lab: PLAB}};
 })();
