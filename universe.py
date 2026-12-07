@@ -17,6 +17,9 @@ SPARK_URL2 = "https://query2.finance.yahoo.com/v8/finance/spark?symbols={syms}&r
 GECKO_URL = ("https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1"
              "&sparkline=true&price_change_percentage=1h,24h,7d")
 US_SYM = re.compile(r"^[A-Z]{1,5}(\.[A-Z])?$")
+NOT_STOCK = re.compile(r"\bwarrants?\b|\brights?$|\bpreferred\b|\bpreference shares?\b|\bnotes? due\b|\bdebentures?\b|\b(?:senior|subordinated|global) notes?\b|"
+                       r"\b(?:tangible equity|corporate|stock purchase|equity)\s+units?\b|\bunits?$|\bunits?, each\b|(?<!american )depositary shares? each\b|"
+                       r"(?<!american )depositary shares? representing\b", re.I)
 
 WORLD = {
     "DE": ("DAX", "DE", "SAP SIE ALV DTE MBG BMW VOW3 MUV2 BAS BAYN DBK DB1 ADS IFX RWE EOAN HEN3 BEI DHL AIR MTX RHM HNR1 CBK SHL ENR VNA "
@@ -24,13 +27,13 @@ WORLD = {
     "FR": ("CAC 40", "PA", "MC OR RMS TTE SAN AIR SU AI BNP CS SAF EL DG KER RI GLE ACA BN CAP ORA EN HO ENGI VIE SGO STLAP ML PUB DSY LR "
                            "CA AC RNO STMPA TEP ERF URW VIV EDEN"),
     "GB": ("FTSE 100", "L", "AZN SHEL HSBA ULVR BP RIO GSK REL DGE BATS LSEG BARC LLOY NWG RR BA NG CPG GLEN AAL PRU LGEN AV TSCO SSE VOD "
-                            "BT-A IMB EXPN HLN RKT STAN III ABF AHT WPP NXT IHG SGE ANTO SMT HLMA BNZL SPX ITRK MNG AUTO RTO SMIN JD KGF "
-                            "SBRY MKS PSON INF ADM BKG PSN TW BDEV LAND SGRO UU SVT CNA IAG EZJ WTB ENT FRES AAF HIK CCH DCC WEIR IMI "
-                            "MRO BEZ HSX PHNX SDR ICG HWDN BME CTEC SN LMP"),
+                            "BT-A IMB EXPN HLN RKT STAN III ABF WPP NXT IHG SGE ANTO SMT HLMA BNZL SPX ITRK MNG AUTO RTO SMIN JD KGF "
+                            "SBRY MKS PSON INF ADM BKG PSN TW BTRW LAND SGRO UU SVT CNA IAG EZJ WTB ENT FRES AAF HIK CCH DCC WEIR IMI "
+                            "MRO HSX ICG HWDN BME CTEC SN LMP"),
     "NL": ("AEX", "AS", "ASML PRX INGA AD HEIA PHIA WKL ASM MT ADYEN NN ABN RAND KPN AKZA DSFIR IMCD EXO BESI UMG"),
     "ES": ("IBEX 35", "MC", "ITX IBE SAN BBVA CABK TEF AENA REP AMS CLNX ELE NTGY ACS SAB BKT GRF RED"),
     "IT": ("FTSE MIB", "MI", "ENEL ISP UCG ENI RACE STLAM G PST SRG TRN MONC PRY LDO MB BAMI TIT CPR"),
-    "CH": ("SMI", "SW", "NESN NOVN ROG UBSG ZURN CFR ABBN SIKA LONN HOLN GIVN ALC SREN PGHN SLHN GEBN SCMN KNIN LOGN SOON"),
+    "CH": ("SMI", "SW", "NESN NOVN RO UBSG ZURN CFR ABBN SIKA LONN HOLN GIVN ALC SREN PGHN SLHN GEBN SCMN KNIN LOGN SOON"),
     "DK": ("OMX Copenhagen", "CO", "NOVO-B DSV MAERSK-B ORSTED CARL-B VWS"),
     "SE": ("OMX Stockholm", "ST", "ATCO-A INVE-B VOLV-B ERIC-B HM-B SEB-A SAND"),
     "NO": ("Oslo", "OL", "EQNR DNB NHY TEL"),
@@ -40,7 +43,7 @@ WORLD = {
                               "4502 9433 9434 6954 6981 6594 4519 7741 6273 6702 6503 8766 8053 7011 6857 4661 2914 3382 4543 6301 "
                               "7751 6752 4901 8801 8802 9020 9022 5108 7269 7201 6146 6920 6723 4503 8591 8725 6326 9101 9104 5401"),
     "HK": ("Hang Seng", "HK", "0700 9988 3690 1299 0005 0939 1398 3988 0941 1810 2318 0388 9618 9999 1211 0883 0857 0386 2628 0016 1113 "
-                              "0001 0002 0003 0011 0027 1928 2020 2331 0175 2015 9868 9866 1024 9888 9961 0669 0066 0823 0267 2388 "
+                              "0001 0002 0003 0027 1928 2020 2331 0175 2015 9868 9866 1024 9888 9961 0669 0066 0823 0267 2388 "
                               "3968 2269 1093 0981 0992 6862 2382 0288 0291 0960 1109 0688 0762 0728 1088 0285"),
     "CN": ("Shanghai · Shenzhen", "", "600519.SS 300750.SZ 601318.SS 600036.SS 000858.SZ 601398.SS 600900.SS 000333.SZ 002594.SZ "
                                       "601899.SS 600276.SS 300059.SZ 601012.SS 000651.SZ 601857.SS 601288.SS 600030.SS 688981.SS "
@@ -107,6 +110,10 @@ def _fresh(path, now, hours):
     return bool(u) and u > (now - timedelta(hours=hours)).isoformat()
 
 
+NAME_TAIL = re.compile(r"\s+(?:(?:Class [A-Z] )?(?:Common|Ordinary) (?:Stock|Shares?)(?: \(DE\))?|Common Units.*|(?:Common )?Shares of Beneficial "
+                       r"Interest|American Deposit[ao]ry Shares?.*|Subordinate Voting Shares|Capital Stock)$", re.I)
+
+
 def nasdaq_rows(payload):
     d = (payload or {}).get("data") or {}
     rows = d.get("rows")
@@ -120,15 +127,14 @@ def parse_nasdaq(payloads):
     for x, payload in payloads.items():
         for r in nasdaq_rows(payload):
             s = str(r.get("symbol") or "").strip().upper().replace("/", ".")
-            if not US_SYM.match(s) or s in seen:
+            if not US_SYM.match(s) or s in seen or NOT_STOCK.search(str(r.get("name") or "")):
                 continue
             px = _num(r.get("lastsale"), 4)
             if not px:
                 continue
             seen.add(s)
             mc = _num(r.get("marketCap"))
-            out.append([s, re.sub(r"\s+(Common Stock|Ordinary Shares|Class [A-C] Common Stock|American Depositary Shares.*)$", "",
-                                  str(r.get("name") or "").strip()),
+            out.append([s, NAME_TAIL.sub("", str(r.get("name") or "").strip()),
                         px, _num(r.get("pctchange"), 2), round(mc) if mc else None, _num(r.get("volume")),
                         (r.get("sector") or "").strip() or None, (r.get("industry") or "").strip() or None, x.upper(),
                         (r.get("country") or "").strip() or None])

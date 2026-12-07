@@ -119,7 +119,7 @@ function draw(box, d){
     var ccs = {}; all.forEach(function(r){ ccs[r.cc] = 1 });
     var cs = el('select'); opt(cs, '', TX('mk_all_cc')); Object.keys(ccs).forEach(function(k){ opt(cs, k, country(k)) }); if (!ccs[ST.cc]) ST.cc = ''; cs.value = ST.cc; cs.onchange = function(){ ST.cc = cs.value; ST.n = PAGE; paint() }; sels.push(cs);
   }
-  sels.forEach(function(s){ f.appendChild(s) });
+  sels.forEach(function(s){ s.style.maxWidth = '200px'; f.appendChild(s) });
   box.appendChild(f);
   var quick = el('div', 'frm'), qs = TX('mk_quick');
   var Q = crypto ? [['g', qs[0], 'c24h', -1], ['l', qs[1], 'c24h', 1], ['a', qs[2], 'v', -1], ['b', qs[3], 'mc', -1]]

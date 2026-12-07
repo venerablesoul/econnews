@@ -195,6 +195,18 @@ class Markets(unittest.TestCase):
             self.assertEqual(universe.build_us(NOW + timedelta(hours=1), path, lambda u, **k: {"data": {"rows": []}}), 0)
             self.assertEqual(len(json.load(open(path, encoding="utf-8"))["rows"]), 3 * 599 + 1)
 
+    def test_only_shares_in_the_us_list(self):
+        import universe
+        rows = [("AAPL", "Apple Inc. Common Stock"), ("GOOG", "Alphabet Inc. Class C Capital Stock"), ("TSM", "Taiwan Semiconductor Manufacturing Company Ltd. "
+                 "American Depositary Shares each representing five ordinary shares"), ("MPLX", "MPLX LP Common Units Representing Limited Partner Interests"),
+                ("EVRLW", "Everli Global Holdings Inc.  Warrant"), ("AFJKR", "Aimei Health Technology Co. Ltd Right"), ("GTENU", "Gores Holdings X Inc. Units"),
+                ("GOOGM", "Alphabet Inc. Depositary Shares representing a 1/20th Interest in a Share of Series A Mandatory Convertible Preferred Stock"),
+                ("TBB", "AT&T Inc. 5.350% Global Notes due 2066"), ("SOMN", "Southern Company (The) 2025 Series A Corporate Units"),
+                ("HBANL", "Huntington Bancshares Incorporated Depositary Shares Each Representing a 1/40th Interest in a Share of 6.875% Series J")]
+        got = universe.parse_nasdaq({"nyse": {"data": {"rows": [{"symbol": s, "name": n, "lastsale": "$10", "pctchange": "1%", "marketCap": "1000"} for s, n in rows]}}})
+        self.assertEqual([(r[0], r[1]) for r in got], [("AAPL", "Apple Inc."), ("GOOG", "Alphabet Inc. Class C"),
+                                                      ("TSM", "Taiwan Semiconductor Manufacturing Company Ltd."), ("MPLX", "MPLX LP")])
+
     def test_five_day_lines_for_us_and_world(self):
         import universe
         with tempfile.TemporaryDirectory() as tmp:
