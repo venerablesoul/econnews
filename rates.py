@@ -9,6 +9,8 @@ import re
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
+import rutls
+
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 HERE = os.path.dirname(os.path.abspath(__file__))
 RATES_FILE = os.path.join(HERE, "docs", "rates.json")
@@ -43,7 +45,7 @@ MONTH_CODES = "FGHJKMNQUVXZ"
 
 
 def _get(url, timeout=30):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"}), timeout=timeout) as r:
+    with rutls.urlopen(urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"}), timeout=timeout) as r:
         return r.read()
 
 

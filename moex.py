@@ -6,6 +6,7 @@ import re
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
+import rutls
 import stocks
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,7 +38,7 @@ SECTORS = {
 
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": stocks.UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with rutls.urlopen(req, timeout=30) as r:
         return json.loads(r.read().decode("utf-8"))
 
 

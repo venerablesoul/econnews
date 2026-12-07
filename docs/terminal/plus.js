@@ -432,7 +432,8 @@ function drawNgas(box, st, seq){
     eLine(box, s, TX('pl_e_ngstor') + ', ' + eUnit(s), '#56c1d6');
     var p = s.p.slice(0, 53).reverse(), ch = [];
     for (var i = 1; i < p.length; i++) ch.push({label: F.dmShort(p[i][0]).replace(/\s.*$/, ''), values: [p[i][1] - p[i - 1][1]], fmt: function(v){ return (v > 0 ? '+' : '') + fmt(v, 0) + ' ' + eUnit(s) }});
-    if (ch.length) { var bl = el('div', 'blk'); bl.appendChild(el('h4', null, TX('pl_inj'))); bl.appendChild(F.svgBars(ch.slice(-26).map(function(r, i){ if (i % 4) r.label = ''; return r }), ['v'], [function(v){ return v >= 0 ? '#2fbf71' : '#ef5350' }], 130)); box.appendChild(bl) }
+    var lastM = '';
+    if (ch.length) { var bl = el('div', 'blk'); bl.appendChild(el('h4', null, TX('pl_inj'))); bl.appendChild(F.svgBars(ch.slice(-26).map(function(r){ if (r.label === lastM) r.label = ''; else lastM = r.label; return r }), ['v'], [function(v){ return v >= 0 ? '#2fbf71' : '#ef5350' }], 130)); box.appendChild(bl) }
     if (h) eLine(box, h, 'Henry Hub, $/MMBtu', '#e0b23c');
   });
 }

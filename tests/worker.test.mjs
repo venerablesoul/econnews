@@ -112,6 +112,19 @@ await test("portfolio: one position per instrument with the average price", () =
     [{ s: "AAPL", q: 20, c: 150 }]);
 });
 
+await test("Moscow Exchange over plain HTTP when its certificate is refused", async () => {
+  const seen = [], realFetch = globalThis.fetch;
+  globalThis.fetch = (u, i) => { seen.push(String(u)); return realFetch(u, i); };
+  flags.failIssTls = true;
+  try {
+    const h = (await api("/api/history?s=SBER&r=3m")).json;
+    assert.ok(h.c && h.c.length > 10, JSON.stringify(h).slice(0, 200));
+    const q = (await api("/api/quote?s=SBER")).json.quotes["MOEX:SBER"];
+    assert.ok(q && q.px > 0 && q.src !== "bot", JSON.stringify(q));
+    assert.ok(seen.some((u) => u.startsWith("http://iss.moex.com/iss/")));
+  } finally { flags.failIssTls = false; globalThis.fetch = realFetch; }
+});
+
 await test("/api/quote: Moscow Exchange falls back to the bot's fresh file, never to an old one", async () => {
   const { moexJson } = await import("./mocks.mjs");
   const keep = moexJson.updated;

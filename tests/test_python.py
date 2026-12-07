@@ -1791,6 +1791,54 @@ class MacroAndMoex(unittest.TestCase):
             self.assertEqual(moex.build(now + timedelta(minutes=20), path=path, fetcher=fetcher), 0)
 
 
+class RussianRootTrust(unittest.TestCase):
+    def test_root_file_matches_its_fingerprint(self):
+        import rutls
+        self.assertTrue(rutls.root_ok())
+        self.assertTrue(rutls.ru_host("https://iss.moex.com/iss/x.json") and rutls.ru_host("https://www.cbr.ru/a"))
+        self.assertFalse(rutls.ru_host("https://query1.finance.yahoo.com/v8") or rutls.ru_host("https://evilmoex.com/"))
+
+    def test_extra_root_is_used_only_for_russian_hosts(self):
+        import http.server, ssl, subprocess, threading
+        import rutls
+        with tempfile.TemporaryDirectory() as d:
+            run = lambda *a: subprocess.run(a, cwd=d, check=True, capture_output=True)
+            run("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "2", "-subj", "/CN=Test Root",
+                "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign")
+            run("openssl", "req", "-newkey", "rsa:2048", "-nodes", "-keyout", "srv.key", "-out", "srv.csr", "-subj", "/CN=localhost")
+            with open(os.path.join(d, "ext.cnf"), "w") as f:
+                f.write("subjectAltName=DNS:localhost\n")
+            run("openssl", "x509", "-req", "-in", "srv.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-out", "srv.pem", "-days", "2", "-extfile", "ext.cnf")
+            run("cp", "ca.pem", "russian_trusted_root_ca.pem")
+            run("cp", "ca.pem", "russian_trusted_sub_ca.pem")
+            der = ssl.PEM_cert_to_DER_cert(open(os.path.join(d, "ca.pem")).read())
+
+            class H(http.server.BaseHTTPRequestHandler):
+                def do_GET(self):
+                    self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
+
+                def log_message(self, *a):
+                    pass
+            srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+            sc = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); sc.load_cert_chain(os.path.join(d, "srv.pem"), os.path.join(d, "srv.key"))
+            srv.socket = sc.wrap_socket(srv.socket, server_side=True)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            url = f"https://localhost:{srv.server_address[1]}/"
+            try:
+                with mock.patch.object(rutls, "CERTS", d), mock.patch.object(rutls, "ROOT_SHA256", __import__("hashlib").sha256(der).hexdigest()), \
+                        mock.patch.object(rutls, "_ctx", {}), mock.patch.object(rutls, "HOSTS", ("localhost",)):
+                    with rutls.urlopen(url, timeout=5) as r:
+                        self.assertEqual(r.read(), b"ok")
+                with mock.patch.object(rutls, "_ctx", {}), mock.patch.object(rutls, "HOSTS", ("moex.com",)):
+                    with self.assertRaises(urllib.error.URLError):
+                        rutls.urlopen(url, timeout=5)
+                with mock.patch.object(rutls, "CERTS", d), mock.patch.object(rutls, "_ctx", {}), mock.patch.object(rutls, "HOSTS", ("localhost",)):
+                    with self.assertRaises(ssl.SSLError):
+                        rutls.urlopen(url, timeout=5)
+            finally:
+                srv.shutdown()
+
+
 class MapsAndMonitorsData(unittest.TestCase):
 
     def test_canada_and_australia_curves(self):

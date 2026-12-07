@@ -4,6 +4,19 @@ import { MKT_XL } from "./i18n_xl.js";
 const FH = "https://finnhub.io/api/v1";
 const BINANCE = "https://data-api.binance.vision/api/v3";
 const ISS = "https://iss.moex.com/iss";
+const ISS_PLAIN = "http://iss.moex.com/iss";
+let issPlainUntil = 0;
+
+async function issJSON(path, opts) {
+  if (issPlainUntil > Date.now()) return getJSON(ISS_PLAIN + path, opts);
+  try {
+    return await getJSON(ISS + path, opts);
+  } catch (e) {
+    if (!(e.status >= 520 && e.status <= 527)) throw e;
+    issPlainUntil = Date.now() + 3600e3;
+    return getJSON(ISS_PLAIN + path, opts);
+  }
+}
 const YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/";
 
 export const COINS = {
@@ -133,10 +146,10 @@ async function siteMoex(env) {
 }
 
 async function moexQuotes(syms) {
-  const url = ISS + "/engines/stock/markets/shares/boards/TQBR/securities.json?iss.meta=off&iss.only=securities,marketdata" +
+  const url = "/engines/stock/markets/shares/boards/TQBR/securities.json?iss.meta=off&iss.only=securities,marketdata" +
     "&securities=" + syms.join(",") + "&securities.columns=SECID,SHORTNAME,PREVPRICE,LOTSIZE" +
     "&marketdata.columns=SECID,LAST,LASTTOPREVPRICE,HIGH,LOW,OPEN";
-  const d = await cached("iss:" + syms.join(","), 20, () => getJSON(url));
+  const d = await cached("iss:" + syms.join(","), 20, () => issJSON(url));
   const names = {}, out = {};
   const sc = d.securities.columns, md = d.marketdata.columns;
   for (const r of d.securities.data) names[r[sc.indexOf("SECID")]] = { n: r[sc.indexOf("SHORTNAME")], prev: r[sc.indexOf("PREVPRICE")], lot: r[sc.indexOf("LOTSIZE")] };
@@ -237,7 +250,7 @@ async function yahooSpark(symbols) {
 }
 
 async function imoexLive() {
-  const d = await getJSON(ISS + "/engines/stock/markets/index/securities/IMOEX.json?iss.meta=off&iss.only=marketdata" +
+  const d = await issJSON("/engines/stock/markets/index/securities/IMOEX.json?iss.meta=off&iss.only=marketdata" +
     "&marketdata.columns=SECID,CURRENTVALUE,LASTVALUE,LASTCHANGEPRC", { timeout: 6000 });
   const c = d.marketdata.columns, r = d.marketdata.data[0] || [];
   const v = r[c.indexOf("CURRENTVALUE")] || r[c.indexOf("LASTVALUE")];
@@ -343,7 +356,7 @@ async function moexHistory(s, range, isIndex) {
   const path = isIndex ? "/engines/stock/markets/index/securities/" : "/engines/stock/markets/shares/boards/TQBR/securities/";
   const out = { t: [], o: [], h: [], l: [], c: [], v: [], cur: isIndex ? "" : "RUB", name: s };
   for (let start = 0; start < 3000; start += 500) {
-    const d = await getJSON(ISS + path + s + "/candles.json?iss.meta=off&interval=" + interval + "&from=" + from + "&start=" + start, { ttl: 1800 });
+    const d = await issJSON(path + s + "/candles.json?iss.meta=off&interval=" + interval + "&from=" + from + "&start=" + start, { ttl: 1800 });
     const cols = d.candles.columns, rows = d.candles.data;
     for (const r of rows) {
       out.t.push(Math.floor(Date.parse(r[cols.indexOf("begin")].replace(" ", "T") + "+03:00") / 1000));
@@ -352,6 +365,8 @@ async function moexHistory(s, range, isIndex) {
     }
     if (rows.length < 500) break;
   }
+  const ord = out.t.map((t, i) => i).filter((i) => out.t[i] > 0).sort((a, b) => out.t[a] - out.t[b]).filter((i, k, arr) => !k || out.t[i] !== out.t[arr[k - 1]]);
+  for (const k of ["t", "o", "h", "l", "c", "v"]) out[k] = ord.map((i) => out[k][i]);
   if (INTRADAY[range] && out.t.length) {
     const daysSeen = [...new Set(out.t.map((t) => new Date((t + 3 * 3600) * 1000).toISOString().slice(0, 10)))];
     const keep = daysSeen.slice(-days)[0];
@@ -657,7 +672,7 @@ export async function relativeValue(env, sym) {
 
 async function moexCompany(s, lang = "en") {
   const l = lang === "ru" ? "ru" : "en";
-  const d = await cached("issdesc:" + l + ":" + s, 6 * 3600, () => getJSON(ISS + "/securities/" + s + ".json?iss.meta=off&iss.only=description&lang=" + l));
+  const d = await cached("issdesc:" + l + ":" + s, 6 * 3600, () => issJSON("/securities/" + s + ".json?iss.meta=off&iss.only=description&lang=" + l));
   const desc = {};
   const cols = d.description.columns;
   for (const r of d.description.data) desc[r[cols.indexOf("name")]] = r[cols.indexOf("value")];

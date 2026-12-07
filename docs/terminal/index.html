@@ -220,6 +220,7 @@ td.sp svg{display:block}
 .ph .pick{background:none;color:var(--faint);border:0;padding:0 3px;font:inherit;font-size:11px;cursor:pointer;border-radius:4px}
 .ph .pick:hover{color:var(--text);background:var(--raise)}
 .ph .ttl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ph .sub{flex-shrink:100}
 .menu{position:fixed;z-index:60;background:var(--raise);border:1px solid var(--line2);border-radius:10px;min-width:240px;max-height:70vh;overflow:auto;box-shadow:0 12px 36px rgba(0,0,0,.55);padding:4px}
 .menu button{display:flex;gap:10px;width:100%;text-align:left;padding:6px 10px;border-radius:7px}
 .menu button:hover,.menu button:focus{background:var(--hl);outline:0}
@@ -1288,10 +1289,16 @@ function ownSeries(idOrSym, cb){
   if (m) coin = m[1]; else if (idOrSym === 'BTC' || idOrSym === 'ETH') coin = idOrSym;
   if (coin) {
     tfetch('https://api.binance.com/api/v3/klines?symbol=' + coin + 'USDT&interval=1h&limit=120', null, 8000)
-      .then(function(r){ return r.json() }).then(function(k){ cb(k.map(function(x){ return +x[4] })) }).catch(function(){ cb(null) });
+      .then(function(r){ return r.json() }).then(function(k){ cb(k.map(function(x){ return +x[4] })) }).catch(function(){ ownHistory(coin, cb) });
     return;
   }
-  cb(Q[idOrSym] && Q[idOrSym].spark || null);
+  var sp = Q[idOrSym] && Q[idOrSym].spark;
+  if (sp && sp.length > 1) return cb(sp);
+  ownHistory(idOrSym, cb);
+}
+function ownHistory(sym, cb){
+  if (!API || !window.FN || !FN.history) return cb(null);
+  FN.history(sym, '5d').then(function(h){ var c = (h.c || []).filter(function(v){ return v != null }); cb(c.length > 1 ? c : null) }).catch(function(){ cb(null) });
 }
 function openChart(idOrSym, label, silent){
   var sym, title, seq = ++chartSeq;

@@ -6,6 +6,8 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
+import rutls
+
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 MSK = timezone(timedelta(hours=3))
 
@@ -63,7 +65,7 @@ CBR_URL = "https://www.cbr.ru/scripts/XML_dynamic.asp?date_req1={d1}&date_req2={
 
 def _get(url, timeout=15):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with rutls.urlopen(req, timeout=timeout) as r:
         return r.read()
 
 

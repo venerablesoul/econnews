@@ -11,7 +11,7 @@ export const TOKEN = "123:TEST";
 export const OWNER = "111";
 export const sent = [];
 export const calls = [];
-export const flags = { failYahoo: false, failBinance: false, failGoogle: false, failGtx: false, failClients5: false, failSpark: false };
+export const flags = { failYahoo: false, failBinance: false, failGoogle: false, failGtx: false, failClients5: false, failSpark: false, failIss: false, failIssTls: false };
 
 const now = Date.now();
 export const iso = (ms) => new Date(ms).toISOString();
@@ -144,7 +144,7 @@ export function route(url, init) {
     if (p.endsWith("/klines")) return closes.map((c, i) => [1700000000000 + i * 864e5, String(c), String(c + 1), String(c - 1), String(c), "10"]);
   }
   if (u.host === "iss.moex.com") {
-    if (flags.failIss) return { __status: 526 };
+    if (flags.failIss || (flags.failIssTls && u.protocol === "https:")) return { __status: 526 };
     if (p.includes("/candles.json")) {
       return { candles: { columns: ["open", "close", "high", "low", "value", "volume", "begin", "end"],
         data: closes.slice(0, 120).map((c, i) => [c, c, c + 1, c - 1, 0, 100, `2026-0${1 + Math.floor(i / 30)}-${String(1 + (i % 28)).padStart(2, "0")} 00:00:00`, ""]) } };

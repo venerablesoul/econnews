@@ -170,6 +170,8 @@ def run():
         cmd(page, "NGAS")
         wait_text(page, "#nrg-body", "Weekly change")
         check("NGAS: storage, weekly bars, Henry Hub", page.locator("#nrg-body .cv canvas").count() == 2 and page.locator("#nrg-body svg rect").count() > 10)
+        labels = [t for t in page.eval_on_selector_all("#nrg-body .blk svg text", "es => es.map(e => e.textContent.trim())") if t and not t.startswith(("+", "-", "−"))]
+        check("NGAS: each month named once under the weekly bars", len(labels) == len(set(labels)) and len(labels) >= 3, labels)
 
         cmd(page, "IFMO")
         page.wait_for_selector("#nrg-body table")
@@ -205,6 +207,14 @@ def run():
         wait_text(page, "#lab-body", "Max drawdown", 20000)
         check("EQBT: strategy against buy and hold with a chart", page.locator("#lab-body .cv canvas").count() == 1)
         shot(page, "p5_eqbt")
+        cmd(page, "HP SBER")
+        wait_text(page, "#hp-sub", "moex")
+        page.click("#hp-tabs button[data-t=COMP]")
+        page.wait_for_timeout(300)
+        check("COMP does not keep the subtitle of the last HP security", page.inner_text("#hp-sub").strip() == "", page.inner_text("#hp-sub"))
+        cmd(page, "CL=F")
+        page.wait_for_function("() => { const c = document.querySelector('#ownc canvas'); if (!c || !c.width) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 40) if (d[i]) n++; return n > 3000 }", timeout=15000)
+        check("built-in chart draws any security from the server's history (CL=F)", "CL=F" in page.inner_text("#chart-title"))
         cmd(page, "HS XOM CVX")
         wait_text(page, "#lab-body", "Z-score", 20000)
         cmd(page, "GF AAPL")

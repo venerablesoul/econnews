@@ -1044,7 +1044,7 @@ tabs($('hp-tabs'), 'r', function(r){ hp.range = r; renderHP() });
 var RANGES = TX('ranges');
 function renderHP(){
   var box = $('hp-body');
-  $('hp-code').textContent = hp.tab;
+  $('hp-code').textContent = hp.tab; $('hp-sub').textContent = '';
   if (!T.api()) return noApi(box, TX('m_hp'));
   if (hp.tab === 'COMP') return renderComp(box);
   if (!hp.sym) { $('hp-title').textContent = TX('hp_x'); return symAsk(box, function(s){ openHP(s) }) }
