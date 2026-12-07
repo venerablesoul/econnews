@@ -183,9 +183,14 @@ function stamp(iso){ var t = Date.parse(iso); if (!isFinite(t)) return ''; var d
 var PERF_FILE = 'perf.json';
 function perfSite(d, list){
   if (!d || !d.rows || !d.updated || !(Date.now() - when(d) < 36 * 3600e3)) return null;
-  var by = {}, rows = [];
+  var by = {}, rows = [], miss = 0;
   d.rows.forEach(function(r){ by[r.s] = r });
-  for (var i = 0; i < list.length; i++) { var r = by[list[i]]; if (!r || !r.r) return null; rows.push(r) }
+  for (var i = 0; i < list.length; i++) {
+    var r = by[list[i]];
+    if (r && r.r) rows.push(r);
+    else if (++miss > Math.floor(list.length / 10)) return null;
+    else rows.push({s: list[i], r: null});
+  }
   return {ok: true, rows: rows, updated: d.updated, site: true};
 }
 function when(d){ var t = d ? Date.parse(d.updated) : NaN; return isFinite(t) ? t : 0 }

@@ -244,7 +244,7 @@ def build(now=None, path=OUT, fetch=_get, max_age_min=4, weekly_h=6):
         if not d or len(d["c"]) < 2:
             d, w = _fallback(x, now, fetch)
             name = name or d.get("name")
-        px = d["c"][-1] if len(d["c"]) >= 2 else None
+        px = d["c"][-1] if d["c"] else None
         if not isinstance(px, (int, float)) or not math.isfinite(px):
             raise ValueError("no history")
         return {"s": x["s"], "key": x["key"], "name": name, "name_ru": x["name_ru"], "px": px, "r": returns_from(d, w)}

@@ -47,6 +47,8 @@ class FakeYahoo:
                 t, c = series(s, 262 if weekly else 253, 7 if weekly else 1.44, 50 if weekly else 100)
                 if s == "^VIX" and not weekly:
                     c[100] = None
+                if s == "CNYRUB=X":
+                    t, c = t[-1:], [12.5]
                 res.append({"symbol": s, "response": [{"meta": {"symbol": s}, "timestamp": t, "indicators": {"quote": [{"close": c}]}}]})
             if u.path.startswith("/v7/"):
                 return {"spark": {"result": res, "error": None}}
@@ -55,6 +57,8 @@ class FakeYahoo:
             s = urllib.parse.unquote(u.path.rsplit("/", 1)[-1])
             weekly = q["interval"][0] == "1wk"
             t, c = series(s, 262 if weekly else 253, 7 if weekly else 1.44, 70)
+            if s == "CNYRUB=X":
+                t, c = t[-1:], [12.5]
             return {"chart": {"result": [{"meta": {"longName": "Long " + s}, "timestamp": t, "indicators": {"quote": [{"close": c}]}}]}}
         if "iss.moex.com" in u.netloc:
             start = int(q["start"][0])
@@ -113,6 +117,7 @@ class Returns(unittest.TestCase):
         self.assertEqual(by["KZT=X"]["name"], "Long KZT=X")
         self.assertEqual(by["SENSEX"]["name"], "Sensex")
         self.assertEqual(by["IMOEX"]["px"], 2700 + 365)
+        self.assertEqual((by["CNY/RUB"]["px"], by["CNY/RUB"]["r"]), (12.5, {}), "one point: the price without returns, as the server gives it")
         spark = [u for u in y.calls if "/spark" in u]
         self.assertTrue(all("v7/finance/spark" in u for u in spark), "the second host only when the first gives nothing")
         self.assertTrue(all(len(urllib.parse.parse_qs(urllib.parse.urlparse(u).query)["symbols"][0].split(",")) <= 20 for u in spark))
@@ -126,7 +131,7 @@ class Returns(unittest.TestCase):
         self.assertEqual(perf.build(NOW + timedelta(minutes=2), path=self.path, fetch=y), 0)
         y2 = FakeYahoo()
         self.assertGreater(perf.build(NOW + timedelta(minutes=5), path=self.path, fetch=y2), 100)
-        self.assertFalse(any("interval=1wk" in u for u in y2.calls), "5-year series are kept for hours")
+        self.assertFalse(any("/spark" in u and "interval=1wk" in u for u in y2.calls), "5-year series are kept for hours")
         self.assertTrue(any("interval=1d" in u for u in y2.calls))
 
     def test_no_answer_leaves_the_old_file(self):

@@ -245,6 +245,20 @@ async def run(docs, strict=True, shots=""):
                 await net.release()
                 await ctx.close()
 
+            gap = json.loads(fx["perf.json"])
+            gap["rows"] = [r for r in gap["rows"] if r["s"] != "ZT=F"]
+            net = Net(fake, sport, dict(fx, **{"perf.json": json.dumps(gap).encode()}))
+            net.server = lambda port, path: None
+            ctx, page, errors = await session(net)
+            try:
+                t = await timed(page, "WF", WF_TABLE)
+                zt = await page.evaluate("() => { const r = Array.from(document.querySelectorAll('#glob-body tr.row')).find(x => /ZT=F/.test(x.textContent)); return r ? r.children[1].textContent : null }")
+                check("F: one contract missing from the file: WF still at once, a dash for it", t is not None and t < 1.5 and zt == "—", (t, zt))
+                check("F: no script errors", not errors, errors)
+            finally:
+                await net.release()
+                await ctx.close()
+
             net = Net(fake, sport, fx)
             net.server = lambda port, path: 0.1
             ctx, page, errors = await session(net)
