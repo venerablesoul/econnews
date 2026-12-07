@@ -53,7 +53,7 @@ export default {
       if (url.pathname === "/api/live") return cors(await liveApi(env, url.searchParams.get("since")));
       if (url.pathname === "/api/geo") return cors(await geoProxy(url.searchParams.get("u")));
       if (url.pathname === "/api/search") return cors(json(await getSearch(env, url.searchParams.get("q")), 200, { "Cache-Control": "public, max-age=3600" }));
-      if (url.pathname === "/api/perf") return cors(json(await getPerf(env, (url.searchParams.get("s") || "").split(",")), 200, { "Cache-Control": "public, max-age=300" }));
+      if (url.pathname === "/api/perf") return cors(json(await getPerf(env, (url.searchParams.get("s") || "").split(","), ctx), 200, { "Cache-Control": "public, max-age=120" }));
       if (url.pathname === "/api/me") {
         return cors(json(await meApi(req, env, await whoIs(req, env), norm(url.searchParams.get("lang"))), 200, { "Cache-Control": "no-store" }));
       }

@@ -137,7 +137,8 @@ function open(tab, arg){
   ox.tab = tab || ox.tab; F.setTab($('gex-tabs'), 't', ox.tab);
   T.show('p-gex'); render();
 }
-function render(){
+function render(){ return F.within ? F.within('p-gex', render, render0) : render0() }
+function render0(){
   if (!F.visible('p-gex')) return;
   var host = $('gex-body'); clear(host);
   var box = el('div', 'mon-in'); host.appendChild(box);

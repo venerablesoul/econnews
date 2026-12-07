@@ -11,21 +11,22 @@ var DATA = {};
 
 /* ---------- data ---------- */
 function rowsOf(d){ var c = d.cols || []; return (d.rows || []).map(function(r){ var o = {}; c.forEach(function(k, i){ o[k] = r[i] }); return o }) }
+function same(x, name){ return !F.peek || x === F.peek(name) }
 function loadUS(){
-  if (DATA.us && Date.now() - DATA.us.at < 240e3) return Promise.resolve(DATA.us);
+  if (DATA.us && Date.now() - DATA.us.at < 240e3 && same(DATA.us.raw, 'universe/us.json') && same(DATA.us.raw2, 'universe/us_spark.json')) return Promise.resolve(DATA.us);
   return Promise.all([F.page('universe/us.json', 240), F.page('universe/us_spark.json', 3600).catch(function(){ return {d: {}} })]).then(function(a){
     var sp = a[1].d || {};
     var rows = rowsOf(a[0]).map(function(r){ var c = (sp[r.s] || []).slice(); if (c.length && Math.abs(c[c.length - 1] / r.px - 1) > 1e-6) c.push(r.px); r.cl = c; r.kind = 'us'; return r });
-    DATA.us = {rows: rows, updated: a[0].updated, src: 'Nasdaq', at: Date.now()};
+    DATA.us = {rows: rows, updated: a[0].updated, src: 'Nasdaq', at: Date.now(), raw: a[0], raw2: a[1]};
     return DATA.us;
   });
 }
 function loadWorld(){
-  if (DATA.world && Date.now() - DATA.world.at < 240e3) return Promise.resolve(DATA.world);
+  if (DATA.world && Date.now() - DATA.world.at < 240e3 && same(DATA.world.raw, 'universe/world.json')) return Promise.resolve(DATA.world);
   return F.page('universe/world.json', 240).then(function(d){
     var eu = d.europe || [];
     var rows = rowsOf(d).map(function(r){ r.kind = 'w'; r.eu = eu.indexOf(r.cc) >= 0; return r });
-    DATA.world = {rows: rows, updated: d.updated, src: 'Yahoo Finance', at: Date.now()};
+    DATA.world = {rows: rows, updated: d.updated, src: 'Yahoo Finance', at: Date.now(), raw: d};
     return DATA.world;
   });
 }
@@ -94,7 +95,7 @@ function render(){
   $('all-code').textContent = 'SCAN'; $('all-sub').textContent = '';
   var box = F.clear($('all-body')), seq = ++ST.seq;
   F.loading(box); ST.live = null;
-  var load = ST.tab === 'US' ? loadUS() : ST.tab === 'CR' ? loadCrypto() : loadWorld();
+  var load = F.within ? F.within('p-all', refresh, pick) : pick();
   load.then(function(d){ if (seq !== ST.seq) return; draw(F.clear(box), d) })
     .catch(function(){ if (seq === ST.seq) F.clear(box).appendChild(el('div', 'empty', TX('pl_data_wait'))) });
 }
@@ -190,10 +191,11 @@ function draw(box, d){
   paint();
   ST.live = {tab: tab, seq: seq, d: d, set: function(nd){ d = nd; all = base(nd); subLine(nd); paint() }};
 }
+function pick(){ return ST.tab === 'US' ? loadUS() : ST.tab === 'CR' ? loadCrypto() : loadWorld() }
 function refresh(){
   var L = ST.live;
   if (!L || L.tab !== ST.tab || L.seq !== ST.seq || !F.visible('p-all') || document.hidden) return;
-  (ST.tab === 'US' ? loadUS() : ST.tab === 'CR' ? loadCrypto() : loadWorld()).then(function(nd){
+  pick().then(function(nd){
     if (ST.live === L && L.seq === ST.seq && nd !== L.d && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#all-body select'))) L.set(nd);
   }).catch(function(){});
 }

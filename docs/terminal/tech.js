@@ -178,7 +178,8 @@ function load(range){
   if (tc.data && tc.data.key === key) return Promise.resolve(tc.data);
   return F.history(tc.sym, range).then(function(h){ if (!h || !h.c || !h.c.length) throw new Error(TX('no_data_yet')); h.key = key; return h });
 }
-function renderTech(force){
+function renderTech(force){ return F.within ? F.within('p-tech', function(){ renderTech() }, function(){ return renderTech0(force) }) : renderTech0(force) }
+function renderTech0(force){
   if (!F.visible('p-tech')) return;
   var box = $('tech-body');
   $('tech-code').textContent = tc.tab;
@@ -615,7 +616,7 @@ function drawTray(box){
   }).catch(function(e){ note.remove(); F.errBox(box, e) });
 }
 function perf(syms){
-  return F.api('/api/perf?s=' + encodeURIComponent(syms.join(',')), {ttl: 900, timeout: 45, allowError: true}).then(function(d){
+  return (F.perf ? F.perf(syms, {ttl: 900, timeout: 45}) : F.api('/api/perf?s=' + encodeURIComponent(syms.join(',')), {ttl: 900, timeout: 45, allowError: true})).then(function(d){
     if (!d || !d.rows) throw new Error((d && d.error) || 'old server');
     return d.rows;
   }).catch(function(e){

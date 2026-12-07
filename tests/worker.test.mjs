@@ -1094,6 +1094,54 @@ await test("/api/geo: only the listed sources, JSON passed through; /api/perf: r
   assert.ok(fh.json.c.length > 100);
 });
 
+await test("/api/perf: a stale answer at once, refreshed in the background; Yahoo parts and hosts asked together", async () => {
+  const list = "ES=F,EURUSD=X,^GSPC";
+  const first = await api("/api/perf?s=" + list);
+  assert.equal(first.json.ok, true);
+  assert.ok(!first.json.stale);
+  const key = "perf:" + list;
+  memo[key].at -= 3600e3;
+  memo[key].value = { ...memo[key].value, updated: new Date(Date.now() - 3600e3).toISOString() };
+  const waits = ctx.waits.length, before = calls.length, t0 = Date.now();
+  const again = await api("/api/perf?s=" + list);
+  assert.ok(Date.now() - t0 < 200, "the old answer comes at once");
+  assert.equal(again.json.stale, true);
+  assert.ok(ctx.waits.length > waits, "the refresh runs in the background");
+  await Promise.all(ctx.waits.slice(waits));
+  assert.ok(calls.slice(before).some((u) => u.includes("/spark")), "Yahoo was asked again");
+  const fresh = await api("/api/perf?s=" + list);
+  assert.ok(!fresh.json.stale && Date.now() - Date.parse(fresh.json.updated) < 60e3, JSON.stringify(fresh.json).slice(0, 200));
+  memo[key].at -= 7 * 3600e3;
+  memo[key].value = { ...memo[key].value, updated: new Date(Date.now() - 7 * 3600e3).toISOString() };
+  const old = await api("/api/perf?s=" + list);
+  assert.ok(!old.json.stale, "too old to show: computed anew");
+  clearMemo();
+  const n0 = calls.length;
+  const many = Array.from({ length: 40 }, (_, i) => (i < 8 ? ["^GSPC", "^GDAXI", "GC=F", "EURUSD=X", "^TNX", "JPY=X", "GBPUSD=X", "CNY=X"][i] : "T" + i + "=F")).join(",");
+  await api("/api/perf?s=" + encodeURIComponent(many));
+  const sp = calls.slice(n0).filter((u) => u.includes("/spark") && u.includes("interval=1d"));
+  assert.ok(sp.some((u) => u.includes("query1") && u.includes("/v7/")) && sp.some((u) => u.includes("query2") && u.includes("/v8/")), sp.join("\n"));
+  assert.equal(sp.length, 4, "two parts of 20, both hosts each: " + sp.length);
+});
+
+await test("returns over periods: the bot's file (perf.py) and the server give the same numbers", async () => {
+  const { returnsFrom } = await import("../worker/src/extra.js");
+  const { execFileSync } = await import("node:child_process");
+  const day = 86400, cases = [];
+  for (const [end, n, step, wn] of [[Date.UTC(2026, 11, 4, 21), 260, 0.37, 262], [Date.UTC(2026, 0, 2, 21), 250, -0.11, 140], [Date.UTC(2026, 6, 1, 13, 30), 5, 1.5, 0],
+    [Date.UTC(2026, 9, 30, 20), 300, 0.05, 30]]) {
+    const t = [], c = [], wt = [], wc = [];
+    for (let i = n - 1; i >= 0; i--) { const k = n - 1 - i; t.push(end / 1000 - Math.round(i * 1.4) * day); c.push(Math.round((100 + k * step + Math.sin(k) * 3) * 1e4) / 1e4); }
+    for (let i = wn - 1; i >= 0; i--) { wt.push(end / 1000 - i * 7 * day - 3 * day); wc.push(Math.round((80 + (wn - i) * 0.4 + Math.cos(i) * 2) * 1e4) / 1e4); }
+    cases.push({ d: { t, c }, w: wn ? { t: wt, c: wc } : null });
+  }
+  const js = cases.map((x) => returnsFrom(x.d, x.w || undefined));
+  const py = JSON.parse(execFileSync("python3", ["-c", "import json, sys; sys.path.insert(0, '.'); import perf; " +
+    "print(json.dumps([perf.returns_from(x['d'], x['w']) for x in json.load(sys.stdin)]))"], { input: JSON.stringify(cases), cwd: new URL("..", import.meta.url).pathname }).toString());
+  assert.deepEqual(py, JSON.parse(JSON.stringify(js)));
+  assert.ok(js[0]["5y"] != null && js[0]["3y"] != null && js[1]["ytd"] != null && js[2]["1y"] == null, JSON.stringify(js));
+});
+
 await test("/api/search: markets, coins and Finnhub symbol search", async () => {
   const a = await api("/api/search?q=app");
   assert.equal(a.json.ok, true);

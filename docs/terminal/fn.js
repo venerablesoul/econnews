@@ -43,33 +43,186 @@ function noApi(box, what){
 function errBox(box, e){ clear(box).appendChild(el('div', 'err', TX('load_fail') + (e && e.message || e))) }
 function loading(box, t){ clear(box).appendChild(el('div', 'loading', t || TX('loading'))) }
 
-var apiCache = {};
+/* ======================= saved answers ======================= */
+var Keep = (function(){
+  var mem = {}, db = null, opening = null, LIFE = 14 * 864e5, MAX = 400;
+  function open(){
+    if (!opening) opening = new Promise(function(done){
+      var t = setTimeout(function(){ done() }, 2000);
+      try {
+        var rq = window.indexedDB ? indexedDB.open('econ-data', 1) : null;
+        if (!rq) { clearTimeout(t); return done() }
+        rq.onupgradeneeded = function(){ rq.result.createObjectStore('a', {keyPath: 'k'}).createIndex('at', 'at') };
+        rq.onsuccess = function(){ clearTimeout(t); db = rq.result; db.onversionchange = function(){ try { db.close() } catch(e){} db = null }; done() };
+        rq.onerror = rq.onblocked = function(){ clearTimeout(t); done() };
+      } catch(e){ clearTimeout(t); done() }
+    });
+    return opening.then(function(){ return db });
+  }
+  function ask(mode, fn){
+    return open().then(function(d){
+      if (!d) return null;
+      return new Promise(function(done){
+        try { var r = fn(d.transaction('a', mode).objectStore('a')); r.onsuccess = function(){ done(r.result) }; r.onerror = function(){ done(null) } } catch(e){ done(null) }
+      });
+    });
+  }
+  function get(k){
+    if (mem[k]) return Promise.resolve(mem[k]);
+    var read = ask('readonly', function(s){ return s.get(k) }).then(function(x){
+      if (x && x.at && !mem[k] && Date.now() - x.at < LIFE) mem[k] = {at: x.at, v: x.v};
+      return mem[k] || null;
+    });
+    return Promise.race([read, new Promise(function(done){ setTimeout(function(){ done(mem[k] || null) }, 400) })]);
+  }
+  function put(k, v, disk){
+    var e = mem[k] = {at: Date.now(), v: v};
+    if (disk) ask('readwrite', function(s){ return s.put({k: k, at: e.at, v: v}) });
+    return e;
+  }
+  function sweep(){
+    open().then(function(d){
+      if (!d) return;
+      try {
+        var s = d.transaction('a', 'readwrite').objectStore('a'), n = s.count();
+        n.onsuccess = function(){
+          var extra = n.result - MAX, old = Date.now() - LIFE, c = s.index('at').openKeyCursor();
+          c.onsuccess = function(){ var x = c.result; if (x && (x.key < old || extra > 0)) { extra--; s.delete(x.primaryKey); x.continue() } };
+        };
+      } catch(e){}
+    });
+  }
+  return {get: get, put: put, sweep: sweep, peek: function(k){ return mem[k] || null }};
+})();
+
+var views = {}, cur = null, redraws = {}, flying = {}, STALE = 3 * 864e5;
+function within(pid, redraw, fn){
+  var v = {pid: pid, redraw: redraw}, prev = cur;
+  views[pid] = v; cur = v;
+  try { return fn() } finally { cur = prev }
+}
+function redrawLater(v){
+  if (!v || v.t || views[v.pid] !== v) return;
+  var go = function(){
+    v.t = 0;
+    if (views[v.pid] !== v) return;
+    if (!visible(v.pid)) { v.dirty = true; return }
+    if (document.hidden) { v.t = setTimeout(go, 1000); return }
+    var p = $(v.pid), a = document.activeElement, now = Date.now();
+    if (p && a && p.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    var r = redraws[v.pid] = (redraws[v.pid] || []).filter(function(t){ return now - t < 15000 });
+    if (r.length >= 4) return;
+    r.push(now);
+    var body = p && p.querySelector('.pb'), top = body ? body.scrollTop : 0;
+    try { v.redraw() } catch(e){ console.error(e) }
+    if (body && top) [0, 80, 250].forEach(function(ms){ setTimeout(function(){ if (body.scrollTop < top) body.scrollTop = top }, ms) });
+  };
+  v.t = setTimeout(go, 40);
+}
+function renderPanel(pid){
+  var v = views[pid];
+  if (v && v.dirty) { v.dirty = false; return redrawLater(v) }
+  if (RENDER[pid]) RENDER[pid]();
+}
+function fetchOnce(key, disk, load){
+  if (flying[key]) return flying[key];
+  return flying[key] = Promise.resolve().then(load).then(function(d){
+    delete flying[key];
+    if (d != null && !(d.ok === false && d.error)) Keep.put(key, d, disk);
+    return d;
+  }, function(e){ delete flying[key]; throw e });
+}
+function same(a, b){ try { return JSON.stringify(a) === JSON.stringify(b) } catch(e){ return false } }
+function cachedGet(key, ttl, disk, load, keep){
+  var v = cur, m = Keep.peek(key), fresh = function(e){ return e && Date.now() - e.at < ttl * 1000 }, old = keep ? keep * 1000 : STALE;
+  if (fresh(m)) return Promise.resolve(m.v);
+  return (m || !disk ? Promise.resolve(m) : Keep.get(key)).then(function(e){
+    if (fresh(e)) return e.v;
+    if (e && v && Date.now() - e.at < old) {
+      fetchOnce(key, disk, load).then(function(d){ if (d != null && !same(d, e.v)) redrawLater(v) }, function(){});
+      return e.v;
+    }
+    return fetchOnce(key, disk, load).catch(function(err){ if (e && Date.now() - e.at < old) return e.v; throw err });
+  });
+}
+var KEEP_API = /^\/api\/(perf|history|company|corr|ipo|search)(\?|$)/;
 function api(path, opts){
   opts = opts || {};
   var base = T.api();
   if (!base) return Promise.reject(new Error(TX('srv_not_set_e')));
-  var key = path, c = apiCache[key];
-  if (!opts.method && opts.ttl && c && Date.now() - c.at < opts.ttl * 1000) return Promise.resolve(c.v);
-  var h = T.authHeaders();
-  var o = {headers: h, timeout: (opts.timeout || 15) * 1000, hedge: 8000};
-  if (opts.method) { o.method = opts.method; h['Content-Type'] = 'application/json'; o.body = JSON.stringify(opts.body || {}); o.timeout = (opts.timeout || 30) * 1000 }
-  var go = function(){ return T.wjson(path, o) };
-  return go().catch(function(e){
-    if (opts.method || !T.pickApi) throw e;
-    return T.pickApi(true).then(function(b){ if (b && b !== base) return go(); throw e });
-  }).then(function(d){
-    if (d && d.ok === false && d.error && !opts.allowError) throw new Error(d.error);
-    if (!opts.method && opts.ttl) apiCache[key] = {at: Date.now(), v: d};
-    return d;
+  var net = function(){
+    var h = T.authHeaders();
+    var o = {headers: h, timeout: (opts.timeout || 15) * 1000, hedge: opts.hedge || 8000};
+    if (opts.method) { o.method = opts.method; h['Content-Type'] = 'application/json'; o.body = JSON.stringify(opts.body || {}); o.timeout = (opts.timeout || 30) * 1000 }
+    var go = function(){ return T.wjson(path, o) };
+    return go().catch(function(e){
+      if (opts.method || !T.pickApi) throw e;
+      return T.pickApi(true).then(function(b){ if (b && b !== base) return go(); throw e });
+    }).then(function(d){
+      if (d && d.ok === false && d.error && !opts.allowError) throw new Error(d.error);
+      return d;
+    });
+  };
+  if (opts.method || !opts.ttl) return net();
+  if (opts.fresh) return fetchOnce('a:' + path, KEEP_API.test(path), net);
+  return cachedGet('a:' + path, opts.ttl, KEEP_API.test(path), net, opts.keep);
+}
+function page(name, ttl){
+  return cachedGet('p:' + name, ttl || 120, true, function(){
+    var ac = window.AbortController ? new AbortController() : null, t = ac ? setTimeout(function(){ ac.abort() }, 30000) : 0;
+    return fetch('../' + name + '?t=' + Math.floor(Date.now() / 60000), ac ? {cache: 'no-store', signal: ac.signal} : {cache: 'no-store'}).then(function(r){
+      if (!r.ok) throw new Error(name + ': HTTP ' + r.status); return r.json();
+    }).then(function(d){ clearTimeout(t); return d }, function(e){ clearTimeout(t); throw e && e.name === 'AbortError' ? new Error(name + ': ' + TX('srv_slow')) : e });
   });
 }
-var pageCache = {};
-function page(name, ttl){
-  var c = pageCache[name];
-  if (c && Date.now() - c.at < (ttl || 120) * 1000) return Promise.resolve(c.v);
-  return fetch('../' + name + '?t=' + Math.floor(Date.now() / 60000), {cache: 'no-store'}).then(function(r){
-    if (!r.ok) throw new Error(name + ': HTTP ' + r.status); return r.json();
-  }).then(function(d){ pageCache[name] = {at: Date.now(), v: d}; return d });
+function peek(name){ var e = Keep.peek('p:' + name); return e ? e.v : undefined }
+function mskDay(t){ return new Date(t + 3 * 3600e3).toISOString().slice(0, 10) }
+function stamp(iso){ var t = Date.parse(iso); if (!isFinite(t)) return ''; var d = mskDay(t); return (d === mskDay(Date.now()) ? '' : I.dm(d) + ' ') + T.hm(iso) }
+
+/* ---------- returns over periods ---------- */
+var PERF_FILE = 'perf.json';
+function perfSite(d, list){
+  if (!d || !d.rows || !d.updated || !(Date.now() - when(d) < 36 * 3600e3)) return null;
+  var by = {}, rows = [];
+  d.rows.forEach(function(r){ by[r.s] = r });
+  for (var i = 0; i < list.length; i++) { var r = by[list[i]]; if (!r || !r.r) return null; rows.push(r) }
+  return {ok: true, rows: rows, updated: d.updated, site: true};
+}
+function when(d){ var t = d ? Date.parse(d.updated) : NaN; return isFinite(t) ? t : 0 }
+function perf(syms, o){
+  o = o || {};
+  var list = [], ttl = o.ttl || 300, v = cur;
+  (syms || []).forEach(function(s){ s = String(s == null ? '' : s).trim(); if (s && list.indexOf(s) < 0) list.push(s) });
+  var path = '/api/perf?s=' + list.map(encodeURIComponent).join(','), opt = {ttl: ttl, timeout: o.timeout || 45, allowError: true, hedge: 3000};
+  var site = perfSite(peek(PERF_FILE), list), live = (Keep.peek('a:' + path) || {}).v;
+  if (!(live && live.rows)) live = null;
+  var best = !site ? live : !live ? site : when(live) >= when(site) ? live : site;
+  if (best && Date.now() - when(best) < ttl * 1000) return Promise.resolve(best);
+  return new Promise(function(resolve, reject){
+    var shown = null, left = 0, errs = [], retried = false;
+    function take(d){
+      if (!d) return;
+      if (!shown) { shown = d; resolve(d) }
+      else if (when(d) > when(shown)) { shown = d; redrawLater(v) }
+    }
+    function end(){ if (--left === 0 && !shown) reject(errs[0] || new Error(TX('no_data_yet'))) }
+    function onLive(d){
+      if (!(d && d.rows)) { errs.unshift(new Error((d && d.error) || 'old server')); return end() }
+      take(d);
+      if (d.stale && !retried && T.api()) {
+        retried = true; left++;
+        setTimeout(function(){ api(path, Object.assign({fresh: true}, opt)).then(function(x){ if (x && x.rows) take(x); end() }, function(){ end() }) }, 4000);
+      }
+      end();
+    }
+    if (best && v) take(best);
+    var prev = cur; cur = v;
+    try {
+      left++;
+      page(PERF_FILE, 60).then(function(d){ take(perfSite(d, list)); end() }, function(e){ errs.push(e); end() });
+      if (T.api()) { left++; api(path, opt).then(onLive, function(e){ errs.unshift(e); end() }) }
+    } finally { cur = prev }
+  });
 }
 function table(cols, opts){
   opts = opts || {};
@@ -253,7 +406,7 @@ var Layout = (function(){
     var allEmpty = a.every(function(p){ return !p });
     L.slots.forEach(function(s, i){ if (!a[i]) main.appendChild(emptySlot(s, allEmpty)) });
     document.querySelectorAll('#lay button[data-l]').forEach(function(b){ b.classList.toggle('on', b.dataset.l === st.mode) });
-    a.concat(Object.keys(st.float)).forEach(function(pid){ if (pid && RENDER[pid]) try { RENDER[pid]() } catch(e){ console.error(e) } });
+    a.concat(Object.keys(st.float)).forEach(function(pid){ if (pid) try { renderPanel(pid) } catch(e){ console.error(e) } });
     drawGutters();
     clearTimeout(apply._t); apply._t = setTimeout(sizeChanged, 60);
   }
@@ -373,10 +526,10 @@ var Layout = (function(){
   }
   function place(pid, slot){
     if (T.isMobile()) return;
-    if (st.float[pid] && !slot) { raise(pid); focus(pid); if (RENDER[pid]) RENDER[pid](); return }
+    if (st.float[pid] && !slot) { raise(pid); focus(pid); renderPanel(pid); return }
     if (st.float[pid]) { delete st.float[pid]; unfloatNode($(pid)) }
     var m = mode(), L = LAYOUTS[m], a = assign(m);
-    if (a.indexOf(pid) >= 0 && !slot) { focus(pid); if (RENDER[pid]) RENDER[pid](); return }
+    if (a.indexOf(pid) >= 0 && !slot) { focus(pid); renderPanel(pid); return }
     var empty = L.slots.filter(function(s, i){ return !a[i] });
     var target = slot || (empty.length ? [L.pref[pid], activeSlot].filter(function(s){ return empty.indexOf(s) >= 0 })[0] || empty[0]
       : L.pref[pid] || activeSlot || L.slots[1]);
@@ -559,13 +712,14 @@ function openDes(sym, tab){
   if (!sym) return renderDes();
   if (sym !== des.sym || !des.data) { des.sym = sym; des.data = null; loadDes() } else renderDes();
 }
-function loadDes(){
+function loadDes(){ return within('p-des', loadDes, loadDes0) }
+function loadDes0(){
   var box = $('des-body'), sym = des.sym;
   $('des-title').textContent = TX('company_x', sym);
   if (!T.api()) return noApi(box, TX('co_card'));
   loading(box, TX('loading_x', sym));
   des.loadingSym = sym;
-  api('/api/company?s=' + encodeURIComponent(sym) + (I.q ? '&' + I.q : ''), {ttl: 120}).then(function(d){
+  api('/api/company?s=' + encodeURIComponent(sym) + (I.q ? '&' + I.q : ''), {ttl: 120, keep: 6 * 3600}).then(function(d){
     if (des.sym !== sym) return;
     des.data = d; des.sym = (d.s || sym); renderDes();
   }).catch(function(e){
@@ -1029,7 +1183,7 @@ RENDER['p-des'] = function(){ if (des.data) renderDes() };
 /* ======================= HP and COMP ======================= */
 var hp = {tab: 'HP', sym: '', range: '1y', comp: [], data: null};
 try { var savedComp = JSON.parse(store('comp_syms') || '[]'); if (Array.isArray(savedComp)) hp.comp = savedComp.slice(0, 6) } catch(e){}
-function history(sym, range){ return api('/api/history?s=' + encodeURIComponent(sym) + '&r=' + range, {ttl: 600}) }
+function history(sym, range){ return api('/api/history?s=' + encodeURIComponent(sym) + '&r=' + range, {ttl: 600, hedge: 3000}) }
 function openHP(sym, range){
   if (range) hp.range = range;
   if (sym) hp.sym = upSym(sym);
@@ -1045,7 +1199,8 @@ function openComp(syms, range){
 tabs($('hp-tabs'), 't', function(t){ hp.tab = t; renderHP() });
 tabs($('hp-tabs'), 'r', function(r){ hp.range = r; renderHP() });
 var RANGES = TX('ranges');
-function renderHP(){
+function renderHP(){ return within('p-hp', renderHP, renderHP0) }
+function renderHP0(){
   var box = $('hp-body');
   $('hp-code').textContent = hp.tab; $('hp-sub').textContent = '';
   if (!T.api()) return noApi(box, TX('m_hp'));
@@ -1266,7 +1421,8 @@ function drawEqsRu(box, d){
   box.appendChild(tb.t);
   box.appendChild(el('div', 'note', TX('eqs_ru_note', list.length, (d.time || '').slice(0, 5))));
 }
-function renderEqs(){
+function renderEqs(){ return within('p-eqs', renderEqs, renderEqs0) }
+function renderEqs0(){
   var box = $('eqs-body');
   if (eqsRu.on) return page('moex.json', 120).then(function(d){ drawEqsRu(box, d) }).catch(function(){ clear(box); eqsRegionTabs(box); box.appendChild(el('div', 'empty', TX('imap_ru_wait'))) });
   page('stocks.json', 120).then(function(d){ drawEqs(box, d) }).catch(function(e){
@@ -1354,7 +1510,8 @@ function squarify(items, x, y, w, h){
   }
   return out;
 }
-function renderImap(){
+function renderImap(){ return within('p-imap', renderImap, renderImap0) }
+function renderImap0(){
   var box = $('imap');
   $('imap-tabs').querySelectorAll('button[data-m]').forEach(function(b){ b.style.display = imapRegion === 'RU' && b.dataset.m !== 'ch' ? 'none' : '' });
   if (imapRegion === 'RU') {
@@ -1414,7 +1571,8 @@ var GC_COL = {US: '#6ea8ff', DE: '#f2cc60', UK: '#a78bfa', JP: '#ef5350', RU: '#
 var GC_TABS = {};
 tabs($('gc-tabs'), 't', function(t){ gc.tab = t; renderGc() });
 function openGc(tab){ gc.tab = tab || 'GC'; setTab($('gc-tabs'), 't', gc.tab); T.show('p-gc'); renderGc() }
-function renderGc(){
+function renderGc(){ return within('p-gc', renderGc, renderGc0) }
+function renderGc0(){
   $('gc-code').textContent = gc.tab;
   var box = $('gc-body');
   page('rates.json', 300).then(function(d){ (GC_TABS[gc.tab] || drawGc)(box, d) })
@@ -1552,7 +1710,8 @@ function openAna(tab, arg){
   }
   T.show('p-ana'); renderAna();
 }
-function renderAna(){
+function renderAna(){ return within('p-ana', renderAna, renderAna0) }
+function renderAna0(){
   $('ana-code').textContent = ana.tab === 'OPT' ? 'OMON' : ana.tab;
   var box = $('ana-body');
   $('ana-sub').textContent = '';
@@ -2146,12 +2305,12 @@ C.CAL = C.ECO; C['КАЛЕНДАРЬ'] = C.ECO;
 
 window.onSymbol = function(s){ if (isStock(s) && visible('p-des') && T.api()) { des.tab = des.tab || 'DES'; des.sym = upSym(s); des.data = null; loadDes() } };
 
-window.onPanelShow = function(pid){ if (RENDER[pid]) RENDER[pid]() };
+window.onPanelShow = function(pid){ renderPanel(pid) };
 
 /* ======================= for map.js, mon.js, tech.js ======================= */
 window.FN = {
   clear: clear, txt: txt, money: money, dg: dg, price: price, dmy: dmy, dmShort: dmShort, num: num, upSym: upSym, isStock: isStock,
-  noApi: noApi, errBox: errBox, loading: loading, api: api, page: page, table: table, td: td, cols: cols, chg: chg, sma: sma, rsi: rsi,
+  noApi: noApi, errBox: errBox, loading: loading, api: api, page: page, peek: peek, perf: perf, within: within, stamp: stamp, table: table, td: td, cols: cols, chg: chg, sma: sma, rsi: rsi,
   downloadText: downloadText, tabs: tabs, setTab: setTab, visible: visible, COLORS: COLORS, RENDER: RENDER, Layout: Layout,
   history: history, heat: heat, h4: h4, kv: kv, openDes: openDes, openHP: openHP, openGc: openGc, des: des, DES_TABS: DES_TABS,
   MOEX_TABS: MOEX_TABS, GC_TABS: GC_TABS, gc: gc, svgBars: svgBars, drawLines: drawLines, redrawCanvases: redrawCanvases,
@@ -2165,6 +2324,7 @@ renderEarn();
 var domReady = new Promise(function(done){ if (document.readyState !== 'loading') done(); else document.addEventListener('DOMContentLoaded', done) });
 Promise.all([T.loadConfig(), domReady]).then(function(){
   pollLive();
+  setTimeout(function(){ if (!document.hidden) page(PERF_FILE, 60).catch(function(){}); Keep.sweep() }, 2500);
   try {
     var start = new URLSearchParams(location.search).get('cmd');
     if (start) T.runCommand(start);

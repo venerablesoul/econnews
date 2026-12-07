@@ -1594,7 +1594,7 @@ def update_extras(now, dry=False):
             parts.append(f"curves: {len(r.get('curves') or {})}")
     except Exception as e:
         print(f"  ! rates (rates.py): {type(e).__name__}: {e}"[:200])
-    for mod, label in (("company", "company files"), ("options", "option chains"), ("deribit", "crypto options"),
+    for mod, label in (("perf", "returns for WF, GMM, WCR, FPC"), ("company", "company files"), ("options", "option chains"), ("deribit", "crypto options"),
                        ("ais", "ships (AIS)"), ("chokepoints", "oil chokepoints (EIA)"), ("portwatch", "chokepoint transits (PortWatch)"),
                        ("sat", "satellite images of oil storage"), ("basemap", "map tiles"), ("macro", "macro"), ("moex", "MOEX"),
                        ("ipo", "IPO"), ("wpe", "world valuations"), ("auctions", "Treasury auctions"),
@@ -1645,7 +1645,7 @@ DATA_PATHS = ("state.json", "docs/data.json", "docs/stocks.json", "docs/rates.js
               "docs/options.json", "docs/macro.json", "docs/moex.json", "docs/ipo.json", "docs/wpe.json",
               "docs/auctions.json", "docs/gex", "docs/ships.json", "docs/chokepoints.json", "docs/ships_world.json",
               "docs/ais_kinds.json", "docs/portwatch.json", "docs/pw_ports.json", "docs/sat.json", "docs/sat", "docs/base",
-              "docs/bigmac.json", "docs/reserves.json", "docs/energy.json", "docs/universe")
+              "docs/bigmac.json", "docs/reserves.json", "docs/energy.json", "docs/universe", "docs/perf.json")
 DATA_BRANCH = "gh-pages"
 SITE_PATHS = ("docs", "state.json")
 _published = {}

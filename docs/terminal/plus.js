@@ -5,6 +5,7 @@ if (!T || !F) return;
 var $ = T.$, el = T.el, TX = T.TX, I = T.I, fmt = T.fmt, pct = T.pct, cls = T.cls, store = T.store;
 var clear = F.clear, table = F.table, td = F.td, num = F.num, price = F.price;
 var C = T.CMDS, LX = Math.max(0, ['en', 'ru', 'zh', 'ar'].indexOf(I.lang));
+var within = F.within || function(pid, redraw, fn){ return fn() };
 var DAY = 86400;
 
 /* ======================= common ======================= */
@@ -14,7 +15,7 @@ function Panel(pid, key, draws){
     if (!F.visible(pid)) return;
     $(key + '-code').textContent = st.tab; $(key + '-sub').textContent = '';
     var box = clear($(key + '-body')); st.seq++;
-    try { draws[st.tab](box, st, st.seq) } catch(e){ console.error(e); F.errBox(box, e) }
+    within(pid, render, function(){ try { draws[st.tab](box, st, st.seq) } catch(e){ console.error(e); F.errBox(box, e) } });
   }
   F.tabs($(key + '-tabs'), 't', function(t){ st.tab = t; st.arg = ''; render() });
   F.RENDER[pid] = function(){ if (!$(key + '-body').firstChild) render() };
@@ -103,7 +104,7 @@ function curName(c){ try { var n = curDN && curDN.of(c); return n && n !== c ? n
 function regName(c2, en){ if (I.lang === 'en' || !c2) return en || c2 || ''; try { var n = regDN && regDN.of(c2); return n && n !== c2 ? n : en || c2 } catch(e){ return en || c2 } }
 function per(k){ return TX('pl_per')[['1d', '1w', '1m', '3m', 'ytd', '1y'].indexOf(k)] }
 var PERS = ['1d', '1w', '1m', '3m', 'ytd', '1y'], HEAT = {'1d': 2, '1w': 4, '1m': 8, '3m': 12, 'ytd': 20, '1y': 30};
-function perf(list){ return F.api('/api/perf?s=' + list.map(encodeURIComponent).join(','), {ttl: 300, timeout: 45}) }
+function perf(list){ return F.perf ? F.perf(list, {ttl: 300, timeout: 45}) : F.api('/api/perf?s=' + list.map(encodeURIComponent).join(','), {ttl: 300, timeout: 45}) }
 function hist(sym, range){ return F.history(sym, range) }
 function align(a, b, weekly){
   var key = function(t){ return weekly ? Math.floor((t / DAY + 3) / 7) : Math.floor(t / DAY) };
@@ -334,7 +335,7 @@ function drawFxca(box, st, seq){
     });
     out.appendChild(tb.t);
   }
-  fxData().then(function(d){ if (st.seq !== seq) return; data = d; $('calc-sub').textContent = d.updated ? TX('updated_at', T.hm(d.updated)) : ''; paint(fm.vals()) })
+  fxData().then(function(d){ if (st.seq !== seq) return; data = d; $('calc-sub').textContent = d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) : ''; paint(fm.vals()) })
     .catch(function(e){ if (st.seq === seq) F.errBox(out, e) });
 }
 
@@ -388,7 +389,7 @@ function energy(box, st, seq, then){
     if (st.seq !== seq) return;
     clear(box);
     if (!d || !d.series || !Object.keys(d.series).length) return box.appendChild(el('div', 'empty', TX('pl_nrg_wait')));
-    $('nrg-sub').textContent = d.updated ? TX('updated_at', T.hm(d.updated)) + ' · EIA' : 'EIA';
+    $('nrg-sub').textContent = d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) + ' · EIA' : 'EIA';
     then(d);
   }).catch(function(){ if (st.seq === seq) { clear(box).appendChild(el('div', 'empty', TX('pl_nrg_wait'))) } });
 }
@@ -560,7 +561,7 @@ function drawWf(box, st, seq){
     if (st.seq !== seq || !document.body.contains(out)) return;
     clear(out);
     var by = {}; (d.rows || []).forEach(function(r){ by[r.s] = r });
-    $('glob-sub').textContent = d.updated ? TX('updated_at', T.hm(d.updated)) + ' · ' + TX('pl_delayed') : '';
+    $('glob-sub').textContent = d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) + ' · ' + TX('pl_delayed') : '';
     var tb = table(perfHead(TX('pl_contract')));
     GROUPS.forEach(function(g){
       if (wf.g && wf.g !== g) return;
@@ -588,7 +589,7 @@ function drawGmm(box, st, seq){
     if (st.seq !== seq) return;
     clear(box);
     var by = {}; (d.rows || []).forEach(function(r){ by[r.s] = r });
-    $('glob-sub').textContent = d.updated ? TX('updated_at', T.hm(d.updated)) : '';
+    $('glob-sub').textContent = d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) : '';
     var tb = table(perfHead(''));
     GMM.forEach(function(g){
       grpRow(tb, TX('pl_g_' + g[0]), 2 + PERS.length);
@@ -608,7 +609,7 @@ function drawWcr(box, st, seq){
   wait(box);
   fxData().then(function(d){
     if (st.seq !== seq) return;
-    $('glob-sub').textContent = d.updated ? TX('updated_at', T.hm(d.updated)) : '';
+    $('glob-sub').textContent = d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) : '';
     var rows = d.rows.filter(function(r){ return r.c !== 'USD' });
     function paint(){
       clear(box);

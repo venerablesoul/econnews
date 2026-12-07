@@ -1,4 +1,4 @@
-import { cached, getJSON } from "./lib.js";
+import { cached, getJSON, swr } from "./lib.js";
 import { COINS, MKT, fh, getHistory, parseSymbol } from "./market.js";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
@@ -91,53 +91,62 @@ function pairs(t, c) {
   t.forEach((x, i) => { if (c[i] != null) { o.t.push(x); o.c.push(c[i]); } });
   return o;
 }
+const SPARK_HOSTS = ["https://query1.finance.yahoo.com/v7/finance/spark", "https://query2.finance.yahoo.com/v8/finance/spark"];
 async function spark(symbols, range, interval) {
+  const parts = [];
+  for (let i = 0; i < symbols.length; i += 20) parts.push(symbols.slice(i, i + 20).map(encodeURIComponent).join(","));
+  const got = await Promise.allSettled(parts.map((part) => Promise.any(SPARK_HOSTS.map((base) =>
+    getJSON(base + "?range=" + range + "&interval=" + interval + "&symbols=" + part, { ttl: 1800, timeout: 7000 }).then((d) => {
+      const s = sparkSeries(d);
+      if (!Object.keys(s).length) throw Object.assign(new Error("Yahoo: no data"), { empty: true });
+      return s;
+    })))));
   const out = {};
-  for (let i = 0; i < symbols.length; i += 20) {
-    const part = symbols.slice(i, i + 20).map(encodeURIComponent).join(",");
-    let got = {}, err = null;
-    for (const base of ["https://query1.finance.yahoo.com/v7/finance/spark", "https://query2.finance.yahoo.com/v8/finance/spark"]) {
-      try {
-        got = sparkSeries(await getJSON(base + "?range=" + range + "&interval=" + interval + "&symbols=" + part, { ttl: 1800, timeout: 9000 }));
-        if (Object.keys(got).length) break;
-      } catch (e) { err = e; }
-    }
-    if (!Object.keys(got).length && err) throw err;
-    Object.assign(out, got);
+  let err = null;
+  for (const g of got) {
+    if (g.status === "fulfilled") Object.assign(out, g.value);
+    else err = ((g.reason && g.reason.errors) || [g.reason]).find((e) => e && !e.empty) || err;
   }
+  if (!Object.keys(out).length && err) throw err;
   return out;
 }
 
-export async function getPerf(env, raws) {
+export const PERF_TTL = 120;
+const PERF_KEEP = 6 * 3600;
+
+export async function getPerf(env, raws, ctx) {
   const list = [...new Set(raws.map((x) => String(x || "").trim()).filter(Boolean))].slice(0, 40);
-  return cached("perf:" + list.join(","), 900, async () => {
-    const items = list.map((s) => {
-      const p = parseSymbol(s);
-      if (!p) return { s, error: "unknown instrument" };
-      let y = null, name = null, name_ru = null;
-      if (p.kind === "mkt") { y = MKT[p.s][0]; name = MKT[p.s][1]; name_ru = MKT[p.s][2]; }
-      else if (p.kind === "us") y = p.s.replace(".", "-");
-      else if (p.kind === "yf") y = p.s;
-      else if (p.kind === "crypto") { y = p.s + "-USD"; name = p.s + "/USD"; }
-      return { s, p, y, name, name_ru };
-    });
-    const ys = items.filter((x) => x.y).map((x) => x.y);
-    const [daily, weekly] = ys.length ? await Promise.all([spark(ys, "1y", "1d"), spark(ys, "5y", "1wk").catch(() => ({}))]) : [{}, {}];
-    const rows = await Promise.all(items.map(async (x) => {
-      if (x.error) return { s: x.s, error: x.error, r: null };
-      try {
-        let d = x.y && daily[x.y], w = x.y && weekly[x.y];
-        if (!d || d.c.length < 2) {
-          const [h1, h5] = await Promise.all([getHistory(env, x.s, "1y"), getHistory(env, x.s, "5y").catch(() => null)]);
-          d = h1; w = h5; x.name = x.name || h1.name; x.name_ru = x.name_ru || h1.name_ru;
-        }
-        return { s: x.s, key: x.p.key, name: x.name, name_ru: x.name_ru, px: d.c[d.c.length - 1], r: returnsFrom(d, w) };
-      } catch (e) {
-        return { s: x.s, error: String(e.message || e), r: null };
-      }
-    }));
-    return { ok: true, rows, updated: new Date().toISOString() };
+  const d = await swr("perf:" + list.join(","), PERF_TTL, () => loadPerf(env, list), { ctx, maxAge: PERF_KEEP });
+  return Date.now() - Date.parse(d.updated) > PERF_TTL * 1000 + 5000 ? { ...d, stale: true } : d;
+}
+
+async function loadPerf(env, list) {
+  const items = list.map((s) => {
+    const p = parseSymbol(s);
+    if (!p) return { s, error: "unknown instrument" };
+    let y = null, name = null, name_ru = null;
+    if (p.kind === "mkt") { y = MKT[p.s][0]; name = MKT[p.s][1]; name_ru = MKT[p.s][2]; }
+    else if (p.kind === "us") y = p.s.replace(".", "-");
+    else if (p.kind === "yf") y = p.s;
+    else if (p.kind === "crypto") { y = p.s + "-USD"; name = p.s + "/USD"; }
+    return { s, p, y, name, name_ru };
   });
+  const ys = items.filter((x) => x.y).map((x) => x.y);
+  const [daily, weekly] = ys.length ? await Promise.all([spark(ys, "1y", "1d"), spark(ys, "5y", "1wk").catch(() => ({}))]) : [{}, {}];
+  const rows = await Promise.all(items.map(async (x) => {
+    if (x.error) return { s: x.s, error: x.error, r: null };
+    try {
+      let d = x.y && daily[x.y], w = x.y && weekly[x.y];
+      if (!d || d.c.length < 2) {
+        const [h1, h5] = await Promise.all([getHistory(env, x.s, "1y"), getHistory(env, x.s, "5y").catch(() => null)]);
+        d = h1; w = h5; x.name = x.name || h1.name; x.name_ru = x.name_ru || h1.name_ru;
+      }
+      return { s: x.s, key: x.p.key, name: x.name, name_ru: x.name_ru, px: d.c[d.c.length - 1], r: returnsFrom(d, w) };
+    } catch (e) {
+      return { s: x.s, error: String(e.message || e), r: null };
+    }
+  }));
+  return { ok: true, rows, updated: new Date().toISOString() };
 }
 
 export async function getSearch(env, raw) {

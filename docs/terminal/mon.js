@@ -4,6 +4,7 @@ var T = window.TERM, F = window.FN;
 if (!T || !F) return;
 var $ = T.$, el = T.el, TX = T.TX, I = T.I, fmt = T.fmt, pct = T.pct, cls = T.cls, store = T.store;
 var clear = F.clear, table = F.table, td = F.td, cols = F.cols, num = F.num, price = F.price, dmy = F.dmy, money = F.money;
+var within = F.within || function(pid, redraw, fn){ return fn() };
 
 var mon = {tab: 'MOV', reg: store('mon_reg') || 'US', most: 'dollar', mrrSort: 'ch', mrrDir: -1, biSec: null, fpcSort: 'ytd', fpcDir: -1};
 F.tabs($('mon-tabs'), 't', function(t){ mon.tab = t; renderMon() });
@@ -20,7 +21,7 @@ function renderMon(){
   $('mon-sub').textContent = '';
   var host = $('mon-body'); clear(host);
   var box = el('div', 'mon-in'); host.appendChild(box);
-  ({MOV: drawMov, MOST: drawMost, MRR: drawMrr, MEMB: drawMemb, WPE: drawWpe, BI: drawBi, FPC: drawFpc, CDR: drawCdr, NA: drawNa}[mon.tab] || drawMov)(box);
+  within('p-mon', renderMon, function(){ ({MOV: drawMov, MOST: drawMost, MRR: drawMrr, MEMB: drawMemb, WPE: drawWpe, BI: drawBi, FPC: drawFpc, CDR: drawCdr, NA: drawNa}[mon.tab] || drawMov)(box) });
 }
 F.RENDER['p-mon'] = function(){ if (!$('mon-body').querySelector('table,.empty')) renderMon() };
 function title(k, a){ $('mon-title').textContent = TX(k, a) }
@@ -62,7 +63,7 @@ function drawMov(box){
   members().then(function(m){
     if (mon.tab !== 'MOV') return;
     clear(box); regionTabs(box, drawMov);
-    $('mon-sub').textContent = m.updated ? TX('updated_at', T.hm(m.updated)) : '';
+    $('mon-sub').textContent = m.updated ? TX('updated_at', (F.stamp || T.hm)(m.updated)) : '';
     m.rows.forEach(function(r){ r.pts = m.level && r.ch != null ? r.w / 100 * r.ch / 100 * m.level : null; r.ctb = r.ch != null ? r.w * r.ch / 100 : null });
     var adv = m.rows.filter(function(r){ return r.ch > 0 }).length, dec = m.rows.filter(function(r){ return r.ch < 0 }).length;
     var sum = m.rows.reduce(function(a, r){ return a + (r.ctb || 0) }, 0);
@@ -193,7 +194,7 @@ function drawWpe(box){
     if (mon.tab !== 'WPE') return;
     clear(box);
     var d = r[0], s = r[1], rows = (d && d.rows) || [];
-    $('mon-sub').textContent = d && d.updated ? TX('updated_at', T.hm(d.updated)) : '';
+    $('mon-sub').textContent = d && d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) : '';
     if (s && s.stocks) {
       var cap = 0, earn = 0, fe = 0, fcap = 0;
       s.stocks.forEach(function(x){ if (x.mcap && x.pe > 0) { cap += x.mcap; earn += x.mcap / x.pe } if (x.mcap && x.fpe > 0) { fcap += x.mcap; fe += x.mcap / x.fpe } });
@@ -223,7 +224,7 @@ function drawBi(box){
   F.page('stocks.json', 300).then(function(d){
     if (mon.tab !== 'BI') return;
     clear(box);
-    $('mon-sub').textContent = d.updated ? TX('updated_at', T.hm(d.updated)) : '';
+    $('mon-sub').textContent = d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) : '';
     var by = {};
     (d.stocks || []).forEach(function(r){ (by[r.sec || 'Other'] = by[r.sec || 'Other'] || []).push(r) });
     var secs = Object.keys(by).map(function(s){
@@ -295,7 +296,7 @@ function drawFpc(box){
   }).catch(function(e){ note.remove(); F.errBox(box, e) });
 }
 function perfRows(syms){
-  return F.api('/api/perf?s=' + encodeURIComponent(syms.join(',')), {ttl: 900, timeout: 50, allowError: true}).then(function(d){
+  return (F.perf ? F.perf(syms, {ttl: 900, timeout: 50}) : F.api('/api/perf?s=' + encodeURIComponent(syms.join(',')), {ttl: 900, timeout: 50, allowError: true})).then(function(d){
     if (!d || !d.rows) throw new Error((d && d.error) || 'old server');
     return d.rows;
   }).catch(function(e){
@@ -453,7 +454,7 @@ function bp(a, b){ return a != null && b != null ? Math.round((a - b) * 100) : n
 function bpTd(v, bad){ return td(v == null ? '—' : (v > 0 ? '+' : '') + v, 'num ' + (v == null ? 'flat' : bad ? (v > 0 ? 'down' : v < 0 ? 'up' : 'flat') : (v > 0 ? 'up' : v < 0 ? 'down' : 'flat'))) }
 F.GC_TABS.WB = function(box, d){
   clear(box);
-  $('gc-title').textContent = TX('wb_title'); $('gc-sub').textContent = d.updated ? TX('updated_at', T.hm(d.updated)) : '';
+  $('gc-title').textContent = TX('wb_title'); $('gc-sub').textContent = d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) : '';
   var curves = d.curves || {}, codes = Object.keys(curves), us = curves.US && at(curves.US, '10Y'), de = curves.DE && at(curves.DE, '10Y');
   (d.y10 || []).forEach(function(x){ if (!curves[x.c]) codes.push(x.c) });
   var rows = codes.map(function(c){
@@ -492,7 +493,7 @@ var gcArg = '';
 F.GC_TABS.BTMM = function(box, d){
   clear(box);
   var c = (gcArg || store('btmm_c') || 'US').toUpperCase(); if (c === 'GB') c = 'UK'; if (c === 'EU') c = 'EA';
-  $('gc-title').textContent = TX('btmm_title', c); $('gc-sub').textContent = d.updated ? TX('updated_at', T.hm(d.updated)) : '';
+  $('gc-title').textContent = TX('btmm_title', c); $('gc-sub').textContent = d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) : '';
   var t = el('div', 'gm-chips');
   ['US', 'EA', 'DE', 'UK', 'JP', 'RU', 'CA', 'AU', 'CH'].forEach(function(k){ var b = el('button', 'chipbtn' + (c === k ? ' on' : ''), (CURVE_FLAG[k] || '') + ' ' + k); b.onclick = function(){ gcArg = k; store('btmm_c', k); F.GC_TABS.BTMM(box, d) }; t.appendChild(b) });
   box.appendChild(t);
@@ -532,7 +533,7 @@ F.GC_TABS.BTMM = function(box, d){
 };
 F.GC_TABS.MMR = function(box, d){
   clear(box);
-  $('gc-title').textContent = TX('mmr_title'); $('gc-sub').textContent = d.updated ? TX('updated_at', T.hm(d.updated)) : '';
+  $('gc-title').textContent = TX('mmr_title'); $('gc-sub').textContent = d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) : '';
   var mm = d.mm || [];
   if (!mm.length) { box.appendChild(el('div', 'empty', TX('mmr_wait'))); return }
   var tb = table(cols(TX('mmr_cols'), [0, 1]));
@@ -581,7 +582,7 @@ F.GC_TABS.SRCH = function(box){
   inp.oninput = function(){ srch.q = inp.value.trim().toUpperCase(); paint() };
   F.page('auctions.json', 1800).then(function(d){
     rows = (d && d.rows) || [];
-    $('gc-sub').textContent = d.updated ? TX('updated_at', T.hm(d.updated)) : '';
+    $('gc-sub').textContent = d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) : '';
     paint();
   }).catch(function(){ clear(out); out.appendChild(el('div', 'empty', TX('srch_wait'))) });
 };
