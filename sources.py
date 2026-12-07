@@ -1,4 +1,7 @@
+from urllib.parse import quote
+
 GN = "https://news.google.com/rss/search?hl=en-US&gl=US&ceid=US:en&q="
+GN_RU = "https://news.google.com/rss/search?hl=ru&gl=RU&ceid=RU:ru&q="
 
 SOURCES = [
     # ---------- Центробанки и официальная статистика ----------
@@ -32,5 +35,7 @@ SOURCES = [
     # ---------- Россия (немного) ----------
     {"name": "Kommersant", "url": "https://www.kommersant.ru/RSS/section-economics.xml", "kind": "econ", "tier": 1},
     {"name": "RBC", "url": "https://rssexport.rbc.ru/rbcnews/news/30/full.rss", "kind": "general", "tier": 0,
-     "categories": ["Экономика", "Финансы", "Бизнес"]},
+     "categories": ["Экономика", "Финансы", "Бизнес"],
+     "backup": GN_RU + quote("site:rbc.ru (экономика OR ЦБ OR ставка OR рубль OR инфляция OR нефть OR газ OR бюджет OR Минфин "
+                             "OR биржа OR акции OR санкции OR банк OR ВВП OR курс) when:1d")},
 ]

@@ -242,7 +242,15 @@ def load_source(src):
     try:
         return src, parse_feed(fetch(src["url"])), None
     except Exception as e:
-        return src, [], f"{type(e).__name__}: {e}"[:200]
+        err = f"{type(e).__name__}: {e}"[:200]
+    if src.get("backup"):
+        try:
+            items = parse_feed(fetch(src["backup"]))
+            print(f"  ~ {src['name']}: {err} — taken through Google News"[:300])
+            return src, items, None
+        except Exception as e:
+            err = f"{err}; Google News: {type(e).__name__}: {e}"[:300]
+    return src, [], err
 
 
 # ----------------------------------------------------------------------------

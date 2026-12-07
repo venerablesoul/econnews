@@ -419,6 +419,51 @@ class FeedLinks(unittest.TestCase):
         self.assertEqual(links, {"Good": "https://example.com/a", "Script": "", "Data": "", "Atom": "HTTP://example.com/b"})
 
 
+class SourceBackup(unittest.TestCase):
+    GN = """<?xml version="1.0"?><rss><channel><item><title>ЦБ сохранил ключевую ставку на прежнем уровне - РБК</title>
+<link>https://news.google.com/rss/articles/abc?oc=5</link><pubDate>Mon, 07 Dec 2026 15:00:00 GMT</pubDate>
+<description>&lt;a href="https://news.google.com/rss/articles/abc"&gt;x&lt;/a&gt;</description><source url="https://www.rbc.ru">РБК</source></item></channel></rss>"""
+
+    def rbc(self):
+        import sources
+        return next(x for x in sources.SOURCES if x["name"] == "RBC")
+
+    def test_rbc_has_a_google_news_backup_in_russian(self):
+        src = self.rbc()
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(src["backup"]).query)
+        self.assertEqual((q["hl"], q["gl"], q["ceid"]), (["ru"], ["RU"], ["RU:ru"]))
+        self.assertTrue(q["q"][0].startswith("site:rbc.ru (") and q["q"][0].endswith(" when:1d"), q["q"][0])
+
+    def test_backup_only_when_the_feed_fails(self):
+        import news_bot
+        src, calls = self.rbc(), []
+        gn = self.GN.encode("utf-8")
+
+        def fetch(url, timeout=20):
+            calls.append(url)
+            if url == src["url"]:
+                raise urllib.error.HTTPError(url, 403, "Forbidden", None, None)
+            return gn
+        with mock.patch.object(news_bot, "fetch", side_effect=fetch):
+            got, items, err = news_bot.load_source(src)
+        self.assertIsNone(err)
+        self.assertEqual(calls, [src["url"], src["backup"]])
+        story = news_bot.evaluate(src, items[0])
+        self.assertEqual((story["title"], story["sources"]), ("ЦБ сохранил ключевую ставку на прежнем уровне", ["RBC"]))
+        self.assertGreaterEqual(story["score"], 3)
+
+        calls.clear()
+        with mock.patch.object(news_bot, "fetch", return_value=b"<rss><channel></channel></rss>"):
+            self.assertEqual(news_bot.load_source(src)[2], None)
+        with mock.patch.object(news_bot, "fetch", side_effect=lambda url, timeout=20: (_ for _ in ()).throw(TimeoutError("timed out"))):
+            err = news_bot.load_source(src)[2]
+        self.assertIn("TimeoutError: timed out; Google News: TimeoutError", err)
+        other = next(x for x in news_bot.SOURCES if x["name"] == "Kommersant")
+        with mock.patch.object(news_bot, "fetch", side_effect=TimeoutError("timed out")) as f:
+            self.assertEqual(news_bot.load_source(other)[2], "TimeoutError: timed out")
+            self.assertEqual(f.call_count, 1)
+
+
 class TranslationRecovery(unittest.TestCase):
     def setUp(self):
         import news_bot
