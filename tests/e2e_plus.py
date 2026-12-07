@@ -331,8 +331,13 @@ def run():
         page.wait_for_timeout(300)
         check("TK: DOW opens the stock", "NYSE:DOW" in page.inner_text("#chart-title"), page.inner_text("#chart-title"))
 
+        caps = page.eval_on_selector_all("#mkt td.nm small, #mkt .sec small b", "es => es.map(e => e.textContent)")
+        check("WEI: captions under names and in group headers are in place", all(x in caps for x in ("US", "Germany", "$", "$ per €", "$/bbl", "points · daily change", "rate · daily change")), caps)
         cmd(page, "HELP")
         help_t = page.inner_text("#help-t")
+        help_all = page.inner_text("#ov-help")
+        check("HELP: how-to lines in place, no setup notes or file paths", "press Enter" in help_all and "opens the chart" in help_all and "ИНСАЙДЕРЫ" in help_all
+              and "aisstream" not in help_all and "through the bot server" not in help_all and "docs/" not in help_all, help_all[-300:])
         check("HELP lists the new functions", all(x in help_t for x in ("OVME AAPL", "FXCA 100 EUR RUB", "WIRA", "EQBT SPY", "GRAB", "SCAN CRYPTO")), help_t[-400:])
         page.keyboard.press("Escape")
 
