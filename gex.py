@@ -167,6 +167,16 @@ def analyze(chain, S, now, size=100.0, r=0.0, band=0.1, kind="equity", max_strik
             if len(bad) * 2 >= len(opts):
                 for o in bad:
                     o["iv"] = solve_iv(mid(o), o.get("S") or S, o["k"], o["T"], r, o["cp"] == "C")
+    if kind != "crypto" and now.weekday() < 5 and 14.75 <= now.hour + now.minute / 60 <= 20:
+        for opts in by_exp.values():
+            if not opts or opts[0]["T"] * 365 >= 2:
+                continue
+            for o in opts:
+                b, a = o.get("bid"), o.get("ask")
+                if b and a and a >= b > 0 and (a - b) / ((a + b) / 2) < 0.5:
+                    v = solve_iv((a + b) / 2, o.get("S") or S, o["k"], o["T"], r, o["cp"] == "C")
+                    if v is not None:
+                        o["iv"] = v
     exps = sorted(by_exp)
     if not exps or not S:
         raise ValueError("no options")
@@ -236,8 +246,11 @@ def analyze(chain, S, now, size=100.0, r=0.0, band=0.1, kind="equity", max_strik
 
     ks_all = sorted(agg)
     net = {k: agg[k]["gc"] + agg[k]["gp"] for k in ks_all}
-    cwall = max(ks_all, key=lambda k: agg[k]["gc"])
-    pwall = min(ks_all, key=lambda k: agg[k]["gp"])
+    ks_near = [k for k in ks_all if abs(k / S - 1) <= max(band, 0.05) * 1.5] or ks_all
+    cwall = max(ks_near, key=lambda k: agg[k]["gc"])
+    pwall = min(ks_near, key=lambda k: agg[k]["gp"])
+    cwall = cwall if agg[cwall]["gc"] > 0 else None
+    pwall = pwall if agg[pwall]["gp"] < 0 else None
     pos = max(ks_all, key=lambda k: net[k])
     neg = min(ks_all, key=lambda k: net[k])
 

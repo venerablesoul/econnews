@@ -296,10 +296,24 @@ def level_of(score: int) -> str:
 LEAD_MAX = 230
 
 
+SOURCE_TAIL = re.compile(r"\s*(?:[(\[（]\s*(?:(?:sources?|источник|источники|来源|消息来源|المصدر)\s*[:：]|via\s)\s*[^()\[\]（）:：]{1,60}[)\]）]"
+                         r"|(?:sources?|источник|来源|المصدر)\s*[:：]\s*[^.:()]{1,40})\s*[.。]?\s*$", re.I)
+
+
+def drop_source_tail(s: str) -> str:
+    s = s or ""
+    while True:
+        t = SOURCE_TAIL.sub("", s).rstrip()
+        if t == s:
+            return s
+        s = t
+
+
 def make_lead(title: str, summary: str, link: str) -> str:
     if not summary or "news.google.com" in (link or ""):
         return ""
     s = re.sub(r"\s*(Continue reading|Read more|Читать далее)\W*$", "", summary, flags=re.I).strip()
+    s = drop_source_tail(s)
     s = re.sub(r"\s*The post .{0,200} appeared first on .*$", "", s).strip()
     if len(s) < 40:
         return ""
@@ -764,7 +778,7 @@ def title_for(it, lang):
 
 
 def lead_for(it, lang):
-    return it.get("lead_" + lang) or it.get("lead") or ""
+    return drop_source_tail(it.get("lead_" + lang) or it.get("lead") or "")
 
 
 # ----------------------------------------------------------------------------
@@ -1176,13 +1190,13 @@ def page_calendar(st, now):
 
 
 def page_news_item(r):
-    item = {"title": r["title"], "lang": orig_lang(r["title"]), "lead": r.get("lead") or "",
+    item = {"title": r["title"], "lang": orig_lang(r["title"]), "lead": drop_source_tail(r.get("lead") or ""),
             "tags": [i18n.TAGS_FROM_RU.get(t, t) for t in r.get("tags", [])],
             "sources": [i18n.SOURCES_FROM_RU.get(x, x) for x in r["sources"]],
             "link": r["link"], "level": level_of(r["score"]), "ts": r["ts"]}
     for k in TR_FIELDS:
         if r.get(k):
-            item[k] = r[k]
+            item[k] = drop_source_tail(r[k]) if k.startswith("lead_") else r[k]
     try:
         import stocks
         texts = (r["title"], r.get("title_ru"), r.get("title_en"), r.get("lead"), r.get("lead_ru"), r.get("lead_en"))

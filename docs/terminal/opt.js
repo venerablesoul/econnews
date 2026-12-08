@@ -75,50 +75,18 @@ function tip(lines, e){
 function untip(){ $('tm-tip').style.display = 'none' }
 
 function plot(wrap, spec){
-  keep(wrap, function(){
-    var c = canvasIn(wrap); if (!c) return;
-    var g = c.g, W = c.W, H = c.H, K = C(), L = 8, R = 58, TOP = spec.title ? 20 : 8, B = 20;
-    var xs = [], ys = [];
-    (spec.lines || []).concat(spec.bars || []).forEach(function(s){ s.x.forEach(function(x, i){ if (s.y[i] != null && x != null) { xs.push(x); ys.push(s.y[i]) } }) });
-    (spec.hl || []).forEach(function(h){ if (h.y != null && spec.hlScale !== false) ys.push(h.y) });
-    if (!xs.length) { g.fillStyle = K.faint; g.fillText(TX('no_data_yet'), L, H / 2); return }
-    var x0 = spec.xmin != null ? spec.xmin : Math.min.apply(null, xs), x1 = spec.xmax != null ? spec.xmax : Math.max.apply(null, xs);
-    var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
-    if (spec.zero || (spec.bars && spec.bars.length)) { y0 = Math.min(y0, 0); y1 = Math.max(y1, 0) }
-    var pad = (y1 - y0) * 0.08 || Math.abs(y1) * 0.05 || 1; y0 -= pad; y1 += pad;
-    if (x1 === x0) { x0 -= 1; x1 += 1 }
-    var X = function(x){ return L + (x - x0) / (x1 - x0) * (W - L - R) }, Y = function(y){ return TOP + (y1 - y) / (y1 - y0) * (H - TOP - B) };
-    if (spec.title) { g.fillStyle = K.muted; g.fillText(spec.title, L, 10) }
-    ticks(y0, y1, 4).forEach(function(v){ var y = Y(v); g.strokeStyle = alpha(K.text, 0.05); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillStyle = K.faint; g.fillText((spec.yfmt || fmt)(v), W - R + 6, y) });
-    var xt = spec.xticks ? spec.xticks(x0, x1) : ticks(x0, x1, Math.max(2, Math.floor((W - L - R) / 90)));
-    g.textAlign = 'center';
-    xt.forEach(function(v){ var x = X(v); if (x < L || x > W - R) return; g.fillStyle = K.faint; g.fillText((spec.xfmt || fmt)(v), x, H - B / 2) });
-    g.textAlign = 'left';
-    if (spec.zero) { g.strokeStyle = alpha(K.text, 0.25); g.beginPath(); g.moveTo(L, Y(0)); g.lineTo(W - R, Y(0)); g.stroke() }
-    (spec.bars || []).forEach(function(s){
-      var n = s.x.length, bw = Math.max(1, (W - L - R) / Math.max(n, 1) * 0.7);
-      s.x.forEach(function(x, i){ var v = s.y[i]; if (v == null) return; g.fillStyle = s.color ? s.color(v, i) : (v >= 0 ? alpha(K.up, 0.6) : alpha(K.down, 0.6)); var y = Y(v), yz = Y(0); g.fillRect(X(x) - bw / 2, Math.min(y, yz), bw, Math.max(1, Math.abs(yz - y))) });
-    });
-    (spec.vl || []).forEach(function(v){ if (v.x == null) return; var x = X(v.x); if (x < L || x > W - R) return; g.strokeStyle = v.color; g.setLineDash(v.dash || [4, 4]); g.beginPath(); g.moveTo(x, TOP); g.lineTo(x, H - B); g.stroke(); g.setLineDash([]); if (v.label) { g.fillStyle = v.color; g.fillText(v.label, Math.min(x + 4, W - R - g.measureText(v.label).width - 2), TOP + 6) } });
-    (spec.hl || []).forEach(function(h){ if (h.y == null) return; var y = Y(h.y); if (y < TOP || y > H - B) return; g.strokeStyle = h.color; g.setLineDash(h.dash || [4, 4]); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.setLineDash([]); if (h.label) { g.fillStyle = h.color; g.fillText(h.label, L + 4, y - 7) } });
-    (spec.lines || []).forEach(function(s){
-      g.beginPath(); var on = false;
-      s.x.forEach(function(x, i){ var v = s.y[i]; if (v == null || x == null) { on = false; return } var a = X(x), b = (s.Y || Y)(v); if (!on) { g.moveTo(a, b); on = true } else g.lineTo(a, b) });
-      g.strokeStyle = s.color; g.lineWidth = s.width || 1.5; g.setLineDash(s.dash || []); g.stroke(); g.setLineDash([]); g.lineWidth = 1;
-    });
-    var lx = L + (spec.title ? g.measureText(spec.title + '   ').width : 0);
-    (spec.lines || []).concat(spec.bars || []).forEach(function(s){ if (!s.name) return; g.fillStyle = s.legend || s.color || K.muted; g.fillText(s.name, lx, 10); lx += g.measureText(s.name + '   ').width });
-    c.cv.onmousemove = function(e){
-      var r = c.cv.getBoundingClientRect(), mx = e.clientX - r.left, xv = x0 + (mx - L) / (W - L - R) * (x1 - x0);
-      var lines = [[(spec.xfmt || fmt)(xv)]];
-      (spec.lines || []).concat(spec.bars || []).forEach(function(s){
-        var best = -1, bd = Infinity; s.x.forEach(function(x, i){ if (s.y[i] == null) return; var d = Math.abs(x - xv); if (d < bd) { bd = d; best = i } });
-        if (best >= 0) { lines[0][0] = (spec.xfmt || fmt)(s.x[best]); lines.push([(s.name ? s.name + ': ' : '') + (s.tfmt || spec.yfmt || fmt)(s.y[best])]) }
-      });
-      tip(lines, e);
-    };
-    c.cv.onmouseleave = untip;
+  var K = C(), time = !!spec.time, ms = function(a){ return time ? a.map(function(x){ return x == null ? null : x / 1000 }) : a };
+  var ser = [];
+  (spec.bars || []).forEach(function(s){
+    ser.push({name: s.name, type: 'bar', x: ms(s.x), y: s.y, color: s.fill || K.up, fmt: s.tfmt, axis: s.axis,
+      colorFn: typeof s.color === 'function' ? s.color : function(v){ return v >= 0 ? K.up : K.down }});
   });
+  (spec.lines || []).forEach(function(s){ ser.push({name: s.name, x: ms(s.x), y: s.y, color: s.color, width: s.width || 1.7, dash: s.dash, fmt: s.tfmt, axis: s.axis, fill: s.fill, type: s.type, tag: s.tag, dots: s.dots}) });
+  var xf = spec.xfmt && time ? function(v){ return spec.xfmt(v * 1000) } : spec.xfmt;
+  var vl = (spec.vl || []).map(function(v){ return v && v.x != null ? {x: time ? v.x / 1000 : v.x, color: v.color, label: v.label, dash: v.dash} : null });
+  window.CH.draw(wrap, {title: spec.title, series: ser, x: time ? 'time' : null, intraday: !!spec.intraday, yfmt: spec.yfmt, y2fmt: spec.y2fmt, xfmt: xf, xfull: spec.xfull,
+    zero: spec.zero, hl: spec.hl, vl: vl, xmin: spec.xmin, xmax: spec.xmax, extremes: spec.extremes, notes: spec.notes, xbands: spec.xbands, bands: spec.bands, fill: spec.fill, deltas: spec.deltas,
+    hlScale: spec.hlScale});
 }
 
 /* ======================= loading ======================= */
@@ -203,7 +171,7 @@ function bars(wrap, d){
     var c = canvasIn(wrap); if (!c) return;
     var g = c.g, W = c.W, H = c.H, K = C(), ks = (d.k || []).slice(), n = ks.length, S = d.px, lv = d.levels || {};
     if (!n) return;
-    var s = series(d), LBL = 62, R = 12, TOP = 8, B = 18, rowH = (H - TOP - B) / n;
+    var s = series(d), LBL = 62, R = 12, TOP = 8, B = 36, rowH = (H - TOP - B) / n;
     var vals = s.n ? s.n : s.a.concat(s.b), mx = Math.max.apply(null, vals.map(function(v){ return Math.abs(v || 0) })) || 1;
     var x0 = LBL + (W - LBL - R) / 2, half = (W - LBL - R) / 2 - 4;
     var Yk = function(i){ return TOP + (n - 1 - i + 0.5) * rowH };
@@ -213,25 +181,38 @@ function bars(wrap, d){
       for (var i = 1; i < n; i++) if (p <= ks[i]) return Yk(i - 1) - (p - ks[i - 1]) / (ks[i] - ks[i - 1]) * rowH;
       return Yk(n - 1) - (p - ks[n - 1]) / ((ks[n - 1] - ks[n - 2]) || 1) * rowH;
     };
+    var vt = ticks(0, mx, Math.max(1, Math.floor(half / (g.measureText(usd(mx)).width + 28))));
+    g.fillStyle = alpha(K.text, 0.012); g.fillRect(LBL, TOP, W - LBL - R, H - TOP - B);
+    vt.forEach(function(v){ [1, -1].forEach(function(sg){ if (!v && sg < 0) return; var x = Math.round(x0 + sg * v / mx * half) + 0.5; g.strokeStyle = alpha(K.text, v ? 0.05 : 0.2); g.beginPath(); g.moveTo(x, TOP); g.lineTo(x, H - B); g.stroke();
+      g.fillStyle = K.faint; g.textAlign = 'center'; g.fillText((sg < 0 && v ? '−' : '') + (ox.measure === 'oi' ? F.num(v, 0).replace(/\s/g, ' ') : usd(v).replace(/^-/, '')), x, H - B + 9) }) });
+    g.textAlign = 'left';
+    var em = d.em || {};
+    if (em.d1 && S) { var ya = Yp(S + em.d1), yb = Yp(S - em.d1); if (ya != null && yb != null) { g.fillStyle = alpha(K.blue, 0.07); g.fillRect(LBL, Math.min(ya, yb), W - LBL - R, Math.abs(yb - ya)); g.fillStyle = alpha(K.blue, 0.8); g.fillText('±1d ' + px(em.d1, S), LBL + 4, Math.min(ya, yb) + 8) } }
     var every = Math.max(1, Math.ceil(13 / rowH)), wall = function(k){ return k === lv.cwall || k === lv.pwall }, lastY = -99;
     g.strokeStyle = alpha(K.text, 0.18); g.beginPath(); g.moveTo(x0, TOP); g.lineTo(x0, H - B); g.stroke();
     for (var i = 0; i < n; i++) {
       var y = Yk(i), bh = Math.max(1, Math.min(rowH * 0.72, 14));
       var nearWall = !wall(ks[i]) && ks.some(function(k, j){ return wall(k) && Math.abs(j - i) * rowH < 12 });
       if ((i % every === 0 && !nearWall && Math.abs(y - lastY) >= 12) || wall(ks[i])) { g.fillStyle = ks[i] === lv.cwall ? K.up : ks[i] === lv.pwall ? K.down : K.muted; g.textAlign = 'right'; g.fillText(fmt(ks[i], ks[i] % 1 ? 1 : 0), LBL - 8, y); g.textAlign = 'left'; lastY = y }
-      if (s.n) { var v = s.n[i] || 0, w = Math.abs(v) / mx * half; g.fillStyle = v >= 0 ? alpha(K.up, 0.75) : alpha(K.down, 0.75); g.fillRect(v >= 0 ? x0 : x0 - w, y - bh / 2, Math.max(w, v ? 1 : 0), bh) }
+      if (wall(ks[i])) { g.fillStyle = alpha(ks[i] === lv.cwall ? K.up : K.down, 0.07); g.fillRect(LBL, y - rowH / 2, W - LBL - R, rowH) }
+      if (s.n) { var v = s.n[i] || 0, w = Math.abs(v) / mx * half; g.fillStyle = v >= 0 ? alpha(K.up, 0.8) : alpha(K.down, 0.8); g.fillRect(v >= 0 ? x0 : x0 - w, y - bh / 2, Math.max(w, v ? 1 : 0), bh) }
       else {
         var a = s.a[i] || 0, b = s.b[i] || 0;
-        g.fillStyle = alpha(K.up, 0.75); g.fillRect(x0, y - bh / 2, Math.abs(a) / mx * half, bh);
-        g.fillStyle = alpha(K.down, 0.75); var wb = Math.abs(b) / mx * half; g.fillRect(x0 - wb, y - bh / 2, wb, bh);
+        g.fillStyle = alpha(K.up, 0.8); g.fillRect(x0, y - bh / 2, Math.abs(a) / mx * half, bh);
+        g.fillStyle = alpha(K.down, 0.8); var wb = Math.abs(b) / mx * half; g.fillRect(x0 - wb, y - bh / 2, wb, bh);
       }
     }
+    var top = function(arr, sg){ return arr.map(function(v, i){ return [Math.abs(v || 0), i, v || 0] }).filter(function(x){ return x[0] > 0 && (sg == null || Math.sign(x[2]) === sg) }).sort(function(p, q){ return q[0] - p[0] }).slice(0, 3) };
+    var lab = function(list, side){ list.forEach(function(x){ var y = Yk(x[1]), w = x[0] / mx * half, t = s.fmt(x[2]); g.fillStyle = alpha(K.text, 0.85); g.font = '10.5px ' + getComputedStyle(document.body).fontFamily; g.textAlign = side > 0 ? 'left' : 'right';
+      var tx = x0 + side * (w + 4); if (side > 0 && tx + g.measureText(t).width > W - R) { tx = W - R - 2; g.textAlign = 'right' } if (side < 0 && tx - g.measureText(t).width < LBL) { tx = LBL + 2; g.textAlign = 'left' }
+      g.fillText(t, tx, y); g.textAlign = 'left'; g.font = '11px ' + getComputedStyle(document.body).fontFamily }) };
+    if (rowH >= 7) { if (s.n) { lab(top(s.n, 1), 1); lab(top(s.n, -1), -1) } else { lab(top(s.a), 1); lab(top(s.b), -1) } }
     var mark = function(p, col, label, dash){ var y = Yp(p); if (y == null || y < TOP - 2 || y > H - B + 2) return; g.strokeStyle = col; g.setLineDash(dash || []); g.beginPath(); g.moveTo(LBL - 4, y); g.lineTo(W - R, y); g.stroke(); g.setLineDash([]); var tw = g.measureText(label).width; g.fillStyle = alpha(K.panel, 0.85); g.fillRect(W - R - tw - 6, y - 15, tw + 6, 14); g.fillStyle = col; g.fillText(label, W - R - tw - 3, y - 8) };
     mark(lv.zero, K.acc, TX('gex_flip') + ' ' + px(lv.zero, S), [5, 4]);
     mark(S, K.text, TX('gex_spot') + ' ' + px(S), [2, 3]);
     g.fillStyle = K.faint; g.textAlign = 'center';
-    g.fillText(ox.measure === 'oi' ? TX('gex_puts_oi') : '← ' + TX('gex_neg_side'), LBL + (W - LBL - R) / 4, H - B / 2);
-    g.fillText(ox.measure === 'oi' ? TX('gex_calls_oi') : TX('gex_pos_side') + ' →', LBL + (W - LBL - R) * 3 / 4, H - B / 2);
+    g.fillText(ox.measure === 'oi' ? TX('gex_puts_oi') : '← ' + TX('gex_neg_side'), LBL + (W - LBL - R) / 4, H - 9);
+    g.fillText(ox.measure === 'oi' ? TX('gex_calls_oi') : TX('gex_pos_side') + ' →', LBL + (W - LBL - R) * 3 / 4, H - 9);
     g.textAlign = 'left';
     c.cv.onmousemove = function(e){
       var r = c.cv.getBoundingClientRect(), y = e.clientY - r.top, i = n - 1 - Math.floor((y - TOP) / rowH);
@@ -304,8 +285,8 @@ function drawVols(box, d){
   if (d.dvol_hist && d.dvol_hist.length) {
     var w3 = el('div', 'cv gx-small'); box.appendChild(w3);
     var h = d.dvol_hist;
-    plot(w3, {title: TX('gex_dvol_t'), lines: [{x: h.map(function(r){ return Date.parse(r[0] + 'Z') }), y: h.map(function(r){ return r[1] }), color: K.violet}],
-      yfmt: function(v){ return fmt(v, 0) }, xfmt: function(v){ return new Date(v).toLocaleDateString(I.date, {day: 'numeric', month: 'short'}) }});
+    plot(w3, {title: TX('gex_dvol_t'), time: true, lines: [{x: h.map(function(r){ return Date.parse(r[0] + 'Z') }), y: h.map(function(r){ return r[1] }), color: K.violet, name: 'DVOL'}],
+      yfmt: function(v){ return fmt(v, 0) }});
   }
 }
 
@@ -367,25 +348,36 @@ function surface(wrap, zs, o){
 function heatGrid(wrap, zs, o){
   keep(wrap, function(){
     var c = canvasIn(wrap); if (!c) return;
-    var g = c.g, W = c.W, H = c.H, K = C(), ny = zs.length, nx = zs[0].length, L = 64, TOP = 8, B = 20;
+    var g = c.g, W = c.W, H = c.H, K = C(), ny = zs.length, nx = zs[0].length, L = 64, TOP = 30, B = 22;
     var zv = []; zs.forEach(function(r){ r.forEach(function(v){ if (v != null) zv.push(v) }) });
     var lo = Math.min.apply(null, zv), hi = Math.max.apply(null, zv), sp = (hi - lo) || 1;
     var cw = (W - L - 8) / nx, ch = (H - TOP - B) / ny;
+    var hatch = document.createElement('canvas'); hatch.width = hatch.height = 6; var hg = hatch.getContext('2d'); hg.strokeStyle = alpha(K.text, 0.09); hg.beginPath(); hg.moveTo(0, 6); hg.lineTo(6, 0); hg.stroke();
+    var pat = g.createPattern(hatch, 'repeat');
     for (var j = 0; j < ny; j++) {
       g.fillStyle = K.muted; g.textAlign = 'right'; g.fillText(o.yl[j], L - 6, TOP + (j + 0.5) * ch); g.textAlign = 'left';
       for (var i = 0; i < nx; i++) {
-        var v = zs[j][i]; if (v == null) continue;
+        var v = zs[j][i];
+        if (v == null) { g.fillStyle = alpha(K.text, 0.025); g.fillRect(L + i * cw + 0.5, TOP + j * ch + 0.5, cw - 1, ch - 1); g.fillStyle = pat; g.fillRect(L + i * cw + 0.5, TOP + j * ch + 0.5, cw - 1, ch - 1); continue }
         g.fillStyle = seq((v - lo) / sp); g.fillRect(L + i * cw + 0.5, TOP + j * ch + 0.5, cw - 1, ch - 1);
-        if (cw > 38 && ch > 13) { g.fillStyle = 'rgba(0,0,0,0.75)'; g.textAlign = 'center'; g.fillText(o.zfmt(v), L + (i + 0.5) * cw, TOP + (j + 0.5) * ch); g.textAlign = 'left' }
+        if (cw > 38 && ch > 13) { g.fillStyle = (v - lo) / sp > 0.55 ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.88)'; g.textAlign = 'center'; g.fillText(o.zfmt(v), L + (i + 0.5) * cw, TOP + (j + 0.5) * ch); g.textAlign = 'left' }
       }
     }
+    var atm = o.xl.indexOf('100%');
+    if (atm >= 0) { g.strokeStyle = alpha(K.text, 0.55); g.setLineDash([3, 3]); g.strokeRect(L + atm * cw + 0.5, TOP + 0.5, cw - 1, ny * ch - 1); g.setLineDash([]) }
     g.fillStyle = K.faint; g.textAlign = 'center';
-    for (var x = 0; x < nx; x += Math.max(1, Math.ceil(nx / 8))) g.fillText(o.xl[x], L + (x + 0.5) * cw, H - B / 2);
+    for (var x = 0; x < nx; x += Math.max(1, Math.ceil(nx / 10))) g.fillText(o.xl[x], L + (x + 0.5) * cw, H - B / 2);
     g.textAlign = 'left';
+    var gw = Math.min(220, W / 3), gx = W - gw - 10;
+    for (var q = 0; q < gw; q++) { g.fillStyle = seq(q / gw); g.fillRect(gx + q, 8, 1, 8) }
+    g.fillStyle = K.muted; g.textAlign = 'right'; g.fillText(o.zfmt(lo), gx - 6, 12); g.textAlign = 'left'; g.fillText(o.zfmt(hi), gx + gw + 6 > W - 30 ? gx + gw - g.measureText(o.zfmt(hi)).width : gx + gw + 6, 24 > H ? 12 : 24);
+    g.fillStyle = K.faint; g.fillText((o.zname || 'IV') + ' · ' + (o.xname || ''), L, 12);
     c.cv.onmousemove = function(e){
       var r = c.cv.getBoundingClientRect(), i = Math.floor((e.clientX - r.left - L) / cw), j = Math.floor((e.clientY - r.top - TOP) / ch);
-      if (i < 0 || j < 0 || i >= nx || j >= ny || zs[j][i] == null) return untip();
-      tip([[o.yl[j] + ' · ' + o.xl[i]], [o.zfmt(zs[j][i])]], e);
+      if (i < 0 || j < 0 || i >= nx || j >= ny) return untip();
+      var rowv = zs[j].filter(function(v){ return v != null });
+      tip([[o.yl[j] + ' · ' + o.xl[i]], [zs[j][i] == null ? '—' : o.zfmt(zs[j][i])], atm >= 0 && zs[j][atm] != null && zs[j][i] != null ? ['ATM ' + o.zfmt(zs[j][atm]) + ' · ' + (zs[j][i] >= zs[j][atm] ? '+' : '') + fmt((zs[j][i] - zs[j][atm]) * 100, 1) + TX('pl_pp')] : null,
+        rowv.length ? [TX('pl_min') + ' ' + o.zfmt(Math.min.apply(null, rowv)) + ' · ' + TX('pl_max') + ' ' + o.zfmt(Math.max.apply(null, rowv))] : null].filter(Boolean), e);
     };
     c.cv.onmouseleave = untip;
   });
@@ -412,18 +404,27 @@ function drawGrk(box, d){
     var all = []; M.forEach(function(r){ r.forEach(function(v){ if (v != null) all.push(v) }) });
     var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), amax = Math.max(Math.abs(lo), Math.abs(hi)) || 1;
     var nearest = gk.k.reduce(function(a, k){ return Math.abs(k - S) < Math.abs(a - S) ? k : a }, gk.k[0]);
+    var need = Math.max(1, Math.ceil(gk.d.length / 2));
     gk.k.slice().reverse().forEach(function(k){
-      var j = gk.k.indexOf(k), tr = el('tr', k === nearest ? 'me' : null);
+      var j = gk.k.indexOf(k), have = gk.d.filter(function(_, i){ return M[i] && M[i][j] != null }).length;
+      if (have < need && k !== nearest) return;
+      var tr = el('tr', k === nearest ? 'me' : null);
       tr.appendChild(F.td(fmt(k, dgt(S)), 'l'));
       gk.d.forEach(function(_, i){
         var v = M[i] && M[i][j], cell = F.td(fm(v));
-        if (v != null) { cell.style.background = ox.grk === 'dc' || ox.grk === 'dp' || ox.grk === 'tc' || ox.grk === 'tp' ? div(v / amax) : seq((v - lo) / ((hi - lo) || 1)); cell.style.color = '#0b0d10' }
+        if (v != null) { var dv = ox.grk === 'dc' || ox.grk === 'dp' || ox.grk === 'tc' || ox.grk === 'tp', tt = (v - lo) / ((hi - lo) || 1); cell.style.background = dv ? div(v / amax) : seq(tt); cell.style.color = dv || tt < 0.55 ? '#eef2f7' : '#0b0d10' }
         tr.appendChild(cell);
       });
       t.body.appendChild(tr);
     });
     var sc = el('div', 'gx-tbl'); sc.appendChild(t.t); box.appendChild(sc);
     var me = t.body.querySelector('tr.me'); if (me) setTimeout(function(){ sc.scrollTop = Math.max(0, me.offsetTop - sc.clientHeight / 2) }, 0);
+    var Kc = C(), PAL = [Kc.cyan, Kc.acc, Kc.violet, Kc.up, Kc.down, Kc.blue], picks = gk.d.map(function(x, i){ return i }).filter(function(i){ return M[i] && M[i].filter(function(v){ return v != null }).length >= 3 }).slice(0, 6);
+    if (picks.length) {
+      var gw = el('div', 'cv gx-small'); gw.style.height = '280px'; box.appendChild(gw);
+      plot(gw, {title: TX('grk_' + ox.grk) + ' · ' + TX('gex_strike'), lines: picks.map(function(i, q){ return {x: gk.k, y: M[i], color: PAL[q % PAL.length], name: I.dm(gk.d[i]), width: q ? 1.5 : 2.2, tfmt: fm} }),
+        yfmt: fm, xfmt: function(v){ return fmt(v, dgt(S)) }, vl: [{x: S, color: alpha(Kc.text, 0.5), label: TX('gex_spot') + ' ' + px(S), dash: [2, 3]}], extremes: false, fill: false, deltas: false});
+    }
   }
 }
 
@@ -442,19 +443,18 @@ function drawHist(box, d, h){
   var two = el('div', 'gx-two'); box.appendChild(two);
   var w1 = el('div', 'cv gx-small'), w2 = el('div', 'cv gx-small'); two.appendChild(w1); two.appendChild(w2);
   var tt = function(x){ return Date.parse(x) };
-  var tf = function(v){ return new Date(v).toLocaleTimeString(I.date, {hour: '2-digit', minute: '2-digit', timeZone: T.MSK}) };
-  plot(w1, {title: TX('gex_iv_day'), lines: [{x: pts.map(function(p){ return tt(p.t) }), y: pts.map(function(p){ return p.iv == null ? null : p.iv * 100 }), color: K.violet, name: 'IV30', tfmt: function(v){ return fmt(v, 1) + '%' }},
-    {x: pts.map(function(p){ return tt(p.t) }), y: pts.map(function(p){ return p.st }), color: K.cyan, name: TX('gex_st_short'), tfmt: function(v){ return fmt(v, 2) + '%' }}], yfmt: function(v){ return fmt(v, 1) }, xfmt: tf});
+  plot(w1, {title: TX('gex_iv_day'), time: true, intraday: true, lines: [{x: pts.map(function(p){ return tt(p.t) }), y: pts.map(function(p){ return p.iv == null ? null : p.iv * 100 }), color: K.violet, name: 'IV30', tfmt: function(v){ return fmt(v, 1) + '%' }},
+    {x: pts.map(function(p){ return tt(p.t) }), y: pts.map(function(p){ return p.st }), color: K.cyan, name: TX('gex_st_short'), axis: 'y2', tfmt: function(v){ return fmt(v, 2) + '%' }}],
+    yfmt: function(v){ return fmt(v, 1) + '%' }, y2fmt: function(v){ return fmt(v, 2) + '%' }});
   var dd = days.slice(-250);
-  plot(w2, {title: TX('gex_daily'), bars: [{x: dd.map(function(r){ return Date.parse(r.d) }), y: dd.map(function(r){ return r.gex }), name: TX('gex_total'), tfmt: usd}], yfmt: usd,
-    xfmt: function(v){ return new Date(v).toLocaleDateString(I.date, {day: 'numeric', month: 'short', timeZone: 'UTC'}) }});
+  plot(w2, {title: TX('gex_daily'), time: true, bars: [{x: dd.map(function(r){ return Date.parse(r.d) }), y: dd.map(function(r){ return r.gex }), name: TX('gex_total'), tfmt: usd}], yfmt: usd});
   if (dd.length) {
     var w3 = el('div', 'cv gx-small'); box.appendChild(w3);
-    plot(w3, {title: TX('gex_px_flip'), lines: [{x: dd.map(function(r){ return Date.parse(r.d) }), y: dd.map(function(r){ return r.px }), color: K.text, name: TX('gex_spot')},
+    plot(w3, {title: TX('gex_px_flip'), time: true, lines: [{x: dd.map(function(r){ return Date.parse(r.d) }), y: dd.map(function(r){ return r.px }), color: K.text, name: TX('gex_spot'), width: 2},
       {x: dd.map(function(r){ return Date.parse(r.d) }), y: dd.map(function(r){ return r.zero }), color: K.acc, name: TX('gex_flip'), dash: [5, 4]},
-      {x: dd.map(function(r){ return Date.parse(r.d) }), y: dd.map(function(r){ return r.cw }), color: alpha(K.up, 0.7), name: TX('gex_cwall'), width: 1},
-      {x: dd.map(function(r){ return Date.parse(r.d) }), y: dd.map(function(r){ return r.pw }), color: alpha(K.down, 0.7), name: TX('gex_pwall'), width: 1}],
-      yfmt: function(v){ return px(v, d.px) }, xfmt: function(v){ return new Date(v).toLocaleDateString(I.date, {day: 'numeric', month: 'short', timeZone: 'UTC'}) }});
+      {x: dd.map(function(r){ return Date.parse(r.d) }), y: dd.map(function(r){ return r.cw }), color: K.up, name: TX('gex_cwall'), width: 1.3, type: 'step'},
+      {x: dd.map(function(r){ return Date.parse(r.d) }), y: dd.map(function(r){ return r.pw }), color: K.down, name: TX('gex_pwall'), width: 1.3, type: 'step'}],
+      yfmt: function(v){ return px(v, d.px) }, extremes: false});
   }
 }
 function intervalMap(wrap, pts, d){
@@ -478,7 +478,12 @@ function intervalMap(wrap, pts, d){
     });
     var path = function(key, col, dash, w){ g.beginPath(); var on = false; pts.forEach(function(p){ var v = p[key]; if (v == null) { on = false; return } var x = X(Date.parse(p.t)), y = Y(v); if (!on) { g.moveTo(x, y); on = true } else g.lineTo(x, y) }); g.strokeStyle = col; g.lineWidth = w || 1.5; g.setLineDash(dash || []); g.stroke(); g.setLineDash([]); g.lineWidth = 1 };
     path('zero', K.acc, [5, 4], 1.2); path('px', K.text, null, 1.8);
-    g.fillStyle = K.text; g.fillText(TX('gex_spot'), L + 4, TOP + 4); g.fillStyle = K.acc; g.fillText(TX('gex_flip'), L + 4 + g.measureText(TX('gex_spot') + '   ').width, TOP + 4);
+    var lx = L + 4, leg = function(col, text, dot){ if (dot) { g.beginPath(); g.arc(lx + 4, TOP + 4, 4, 0, 6.283); g.fillStyle = col; g.fill(); lx += 12 } else { g.fillStyle = col; g.fillRect(lx, TOP + 3, 12, 2); lx += 16 } g.fillStyle = K.muted; g.fillText(text, lx, TOP + 4); lx += g.measureText(text).width + 14 };
+    g.fillStyle = alpha(K.panel, 0.85); g.fillRect(L, TOP - 6, 420, 20);
+    leg(K.text, TX('gex_spot')); leg(K.acc, TX('gex_flip')); leg(alpha(K.up, 0.8), 'GEX ' + TX('gex_pos_side'), true); leg(alpha(K.down, 0.8), 'GEX ' + TX('gex_neg_side'), true);
+    var lastP = pts[pts.length - 1], ly = Y(lastP.px); g.font = '600 10.5px ' + getComputedStyle(document.body).fontFamily; var lt = px(lastP.px, d.px), lw = g.measureText(lt).width + 10;
+    g.fillStyle = K.text; g.fillRect(W - R + 2, ly - 8, lw, 16); g.fillStyle = '#0b0d10'; g.fillText(lt, W - R + 7, ly); g.font = '11px ' + getComputedStyle(document.body).fontFamily;
+    if (lastP.zero != null) { var lz = Y(lastP.zero); if (lz > TOP && lz < H - B && Math.abs(lz - ly) > 16) { var zt = px(lastP.zero, d.px), zw = g.measureText(zt).width + 10; g.fillStyle = K.acc; g.fillRect(W - R + 2, lz - 8, zw, 16); g.fillStyle = '#0b0d10'; g.fillText(zt, W - R + 7, lz) } }
     c.cv.onmousemove = function(e){
       var r = c.cv.getBoundingClientRect(), mx_ = e.clientX - r.left, my_ = e.clientY - r.top, best = null, bd = Infinity;
       pts.forEach(function(p){ var x = X(Date.parse(p.t)); p.k.forEach(function(k, i){ var dd = Math.hypot(x - mx_, Y(k) - my_); if (dd < bd) { bd = dd; best = [p, k, p.g[i]] } }) });

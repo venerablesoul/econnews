@@ -74,24 +74,24 @@ def build(now=None, path=OUT, max_age_h=6, fetch=_get_json):
     if old.get("updated", "") > (now - timedelta(hours=max_age_h)).isoformat():
         return 0
     since = (now - timedelta(days=400)).date().isoformat()
-    rows, src = [], None
+    rows, names = [], []
     for name, fn in (("US Treasury Fiscal Data", lambda: from_fiscal(since, fetch)), ("TreasuryDirect", lambda: from_treasurydirect(400, fetch))):
         try:
-            rows = fn()
-            if len(rows) >= 20:
-                src = name
-                break
+            got = fn()
+            if got:
+                rows += got
+                names.append(name)
         except Exception as e:
             print(f"  ! auctions ({name}): {type(e).__name__}: {e}"[:200])
-    if not src:
+    if len(rows) < 20:
         return 0
-    seen, uniq = set(), []
-    for r in sorted(rows, key=lambda r: (r["auction_date"], r["cusip"]), reverse=True):
+    best = {}
+    for r in rows:
         k = (r["cusip"], r["auction_date"])
-        if k not in seen:
-            seen.add(k)
-            uniq.append(r)
-    data = {"updated": now.isoformat(), "source": src, "rows": uniq}
+        if k not in best or len(r) > len(best[k]):
+            best[k] = r
+    uniq = sorted(best.values(), key=lambda r: (r["auction_date"], r["cusip"]), reverse=True)
+    data = {"updated": now.isoformat(), "source": " + ".join(names), "rows": uniq}
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     return len(uniq)

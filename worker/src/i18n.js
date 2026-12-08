@@ -700,13 +700,20 @@ export function tradeLabel(text, lang) {
 export const mktXl = (id, lang) => (MKT_XL[norm(lang)] || {})[id] || null;
 export const macroXl = (code, lang) => (MACRO_XL[norm(lang)] || {})[code] || null;
 
+const SRC_TAIL = /\s*(?:[(\[（]\s*(?:(?:sources?|источник|источники|来源|消息来源|المصدر)\s*[:：]|via\s)\s*[^()\[\]（）:：]{1,60}[)\]）]|(?:sources?|источник|来源|المصدر)\s*[:：]\s*[^.:()]{1,40})\s*[.。]?\s*$/i;
+function noSrcTail(s) {
+  s = s || "";
+  for (let t = s.replace(SRC_TAIL, ""); t !== s; t = s.replace(SRC_TAIL, "")) s = t;
+  return s;
+}
 export function newsField(n, field, lang) {
   lang = norm(lang);
   if (n.original !== undefined && n.lang === undefined) {
     if (field === "title") return lang === "ru" || !n.original ? n.title : n.original;
-    return n[field] || "";
+    return field === "lead" ? noSrcTail(n[field]) : n[field] || "";
   }
-  return n[field + "_" + lang] || n[field] || "";
+  const v = n[field + "_" + lang] || n[field] || "";
+  return field === "lead" ? noSrcTail(v) : v;
 }
 
 export function aiSum(n, lang) {

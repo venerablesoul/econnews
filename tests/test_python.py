@@ -492,6 +492,19 @@ class GoogleNewsTitles(unittest.TestCase):
         self.assertEqual([i["site"] for i in news_bot.parse_feed(rss.encode())], ["www.rbc.ru", "rostov.rbc.ru", ""])
 
 
+class LeadSourceTail(unittest.TestCase):
+    def test_source_note_dropped_from_leads(self):
+        import news_bot as nb
+        self.assertEqual(nb.drop_source_tail("Port of LA on tariff costs. (Source: Bloomberg)"), "Port of LA on tariff costs.")
+        self.assertEqual(nb.drop_source_tail("о тарифных издержках. (Источник: Блумберг)"), "о тарифных издержках.")
+        self.assertEqual(nb.drop_source_tail("Talks stalled (via Reuters)"), "Talks stalled")
+        self.assertEqual(nb.drop_source_tail("Revenue rose (sources say)"), "Revenue rose (sources say)")
+        lead = nb.make_lead("Port of LA head on 2026", "Gene Seroka, executive director of the Port of Los Angeles, discusses the second half of 2026 and tariff costs. (Source: Bloomberg)", "https://www.bloomberg.com/x")
+        self.assertTrue(lead.endswith("tariff costs."), lead)
+        it = {"title": "Port of LA head on 2026", "lead": "x (Source: Bloomberg)", "lead_ru": "икс (Источник: Блумберг)"}
+        self.assertEqual(nb.lead_for(it, "ru"), "икс")
+
+
 class TranslationRecovery(unittest.TestCase):
     def setUp(self):
         import news_bot

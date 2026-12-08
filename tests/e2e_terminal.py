@@ -57,6 +57,19 @@ def start_fake_worker():
 
 FAILS = []
 OKS = []
+CHARTS_JS = """sel => [...document.querySelectorAll(sel + ' .ch')].map(b => { const st = b.__ch || {}, c = b.querySelector('canvas'); let ink = 0;
+  if (c && c.width) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 16) if (d[i]) ink++ }
+  return {series: (st.list || []).map(s => ({name: s.name, type: s.type, n: s.y.filter(v => v != null && isFinite(v)).length})), cats: (st.spec && st.spec.cats) || null, ink: ink} })"""
+
+
+def charts(page, sel):
+    page.wait_for_function("sel => { const b = [...document.querySelectorAll(sel + ' .ch canvas')]; return b.length && b.every(c => c.width > 0) }", arg=sel, timeout=10000)
+    page.wait_for_timeout(150)
+    return page.evaluate(CHARTS_JS, sel)
+
+
+def points(info, kind=None):
+    return sum(s["n"] for c in info for s in c["series"] if kind is None or s["type"] == kind)
 
 
 def check(name, cond, info=""):
@@ -215,14 +228,15 @@ def run():
         page.click("#des-tabs button[data-t=FA]")
         page.wait_for_selector("#des-body table")
         fa = page.inner_text("#des-body")
-        check("FA: SEC financials by quarter", "$109B" in fa and "$29.8B" in fa and "Free cash flow" in fa, fa[:300])
+        fah = page.eval_on_selector("#des-body table thead", "e => e.textContent")
+        check("FA: SEC financials by quarter", "$109B" in fa and "$29.8B" in fa and "Free cash flow" in fah, fa[:300])
         page.click("#des-body .ptabs button:has-text('YEARS')")
         years = page.inner_text("#des-body table")
         check("FA: switch to years", "2025" in years and "$416B" in years and "$98.0B" in years, years)
         shot(page, "03_fa")
         page.click("#des-tabs button[data-t=ERN]")
-        page.wait_for_selector("#des-body svg rect")
-        check("ERN: actual/estimate chart and table", page.locator("#des-body svg rect").count() >= 4 and "Q3 2026" in page.inner_text("#des-body"))
+        ern = charts(page, "#des-body")
+        check("ERN: actual/estimate chart and table", points(ern, "bar") >= 4 and ern[0]["ink"] > 500 and "Q3 2026" in page.inner_text("#des-body"), ern)
         page.click("#des-tabs button[data-t=ANR]")
         check("ANR: distribution of opinions", page.locator("#des-body .anr-bar").count() >= 2 and "Consensus: BUY" in page.inner_text("#des-body"))
         page.click("#des-tabs button[data-t=CN]")
@@ -241,8 +255,9 @@ def run():
         check("ANR: price target and rating changes", "Analyst price target" in anr and "$329.38" in anr and "JP Morgan" in anr and "Rating changes" in anr, anr[:500])
         page.click("#des-tabs button[data-t=DVD]")
         dvd = page.inner_text("#des-body")
-        check("DVD: dividends by year and splits", "Annual dividend" in dvd and "$1.05" in dvd and "Splits: 4:1" in dvd and page.locator("#des-body svg rect").count() >= 1,
-              (page.locator("#des-body svg rect").count(), dvd[:300]))
+        dv = charts(page, "#des-body")
+        check("DVD: dividends by year and splits", "Annual dividend" in dvd and "$1.05" in dvd and "Splits: 4:1" in dvd and points(dv, "bar") >= 1,
+              (dv, dvd[:300]))
         page.click("#des-tabs button[data-t=OMON]")
         page.wait_for_selector("#des-body table.chain tbody tr")
         om = page.inner_text("#des-body")
@@ -279,8 +294,8 @@ def run():
 
         cmd(page, "COMP AAPL MSFT")
         page.wait_for_selector("#hp-body .cv canvas")
-        page.wait_for_function("document.querySelectorAll('#hp-body .cv .legend span').length === 2", timeout=8000)
-        check("COMP: two instruments on one chart", page.locator("#hp-body .cv .legend span").count() == 2)
+        page.wait_for_function("document.querySelectorAll('#hp-body .ch-li').length === 2", timeout=8000)
+        check("COMP: two instruments on one chart", page.locator("#hp-body .ch-li").count() == 2 and len(charts(page, "#hp-body")[0]["series"]) == 2)
         shot(page, "05_comp")
 
         cmd(page, "EQS")
@@ -366,8 +381,8 @@ def run():
         check("HP: RSI and SMA 200", "RSI(14)" in page.inner_text("#hp-body .stat") and "vs SMA 200" in page.inner_text("#hp-body .stat"), page.inner_text("#hp-body .stat"))
 
         cmd(page, "GC")
-        page.wait_for_selector("#gc-body svg path")
-        check("GC: curves and table", page.locator("#gc-body svg path").count() >= 1 and "10Y" in page.inner_text("#gc-body table")
+        gcc = charts(page, "#gc-body")
+        check("GC: curves and table", len(gcc) == 1 and gcc[0]["ink"] > 500 and points(gcc) >= 4 and "10Y" in page.inner_text("#gc-body table")
               and "United States" in page.inner_text("#gc-body"))
         shot(page, "08_gc")
         cmd(page, "CB")
@@ -549,7 +564,7 @@ def run():
         check("TECH Nasdaq gets no Nasdaq-100 levels", "No option levels" in r.inner_text("#tech-body .tc-gexnote")
               and "NDX" not in r.inner_text("#tech-body .tc-gexnote"), r.inner_text("#tech-body .tc-gexnote"))
         v = opt_body("VOLS SPX", ".gx-3d canvas")
-        check("VOLS: the 3D surface, smile and term structure", drawn("#gex-body .gx-3d canvas") > 5000 and "IV 30 days" in v and r.locator("#gex-body .gx-two canvas").count() == 2, v[:200])
+        check("VOLS: the 3D surface, smile and term structure", drawn("#gex-body .gx-3d canvas") > 5000 and "IV 30 days" in v and r.locator("#gex-body .gx-two .ch").count() == 2, v[:200])
         box = r.locator("#gex-body .gx-3d").bounding_box()
         before = drawn("#gex-body .gx-3d canvas")
         r.mouse.move(box["x"] + 200, box["y"] + 150); r.mouse.down(); r.mouse.move(box["x"] + 320, box["y"] + 170, steps=4); r.mouse.up()
@@ -966,7 +981,7 @@ def run():
         shot(m, "14b_mobile_ecst")
         m.click("#b-more")
         m.click("#fnlist button:has-text('Yield curves')")
-        m.wait_for_selector("#gc-body svg path")
+        m.wait_for_selector("#gc-body .gc-wrap canvas")
         shot(m, "15_mobile_gc")
         ov = m.evaluate("document.documentElement.scrollWidth - window.innerWidth")
         check("phone: no horizontal page scroll", ov <= 0, ov)

@@ -406,7 +406,7 @@ var D = {
   // ---------- rates panel ----------
   wb_title: ['WORLD BOND MARKETS', 'ОБЛИГАЦИИ МИРА'],
   wb_cols: [['Country', '2Y', '5Y', '10Y', '30Y', '10Y wk, bp', 'vs UST, bp', 'vs Bund, bp', '2s10s, bp', 'Date'], ['Страна', '2Y', '5Y', '10Y', '30Y', '10Y за нед., б.п.', 'к UST, б.п.', 'к Bund, б.п.', '2s10s, б.п.', 'Дата']],
-  wb_bars: ['10-YEAR YIELDS', 'ДОХОДНОСТЬ 10 ЛЕТ'],
+  wb_bars: ['YIELDS BY MATURITY', 'ДОХОДНОСТИ ПО СРОКАМ'],
   btmm_title: function(c){ return (RU ? 'СТАВКИ И ОБЛИГАЦИИ · ' : 'RATES & BONDS · ') + c }, btmm_cb: ['POLICY RATE', 'КЛЮЧЕВАЯ СТАВКА'], btmm_prev: ['Before', 'Предыдущая'],
   btmm_since: ['Since', 'Действует с'], btmm_next: ['Next FOMC', 'Следующее заседание ФРС'], btmm_implied: ['Futures imply', 'Ожидания рынка'], btmm_mm: ['MONEY MARKET AND FX', 'ДЕНЕЖНЫЙ РЫНОК И ВАЛЮТА'],
   btmm_nomm: ['No overnight rate for this country.', 'Ставки овернайт по этой стране нет.'], btmm_curve: function(d){ return (RU ? 'КРИВАЯ НА ' : 'CURVE AS OF ') + d },
@@ -713,7 +713,16 @@ var D = {
   w_moex_at: function(t){ return (RU ? 'на ' : 'as of ') + t + (RU ? ' МСК' : ' MSK') },
   w_mx_stock: ['Securities market', 'Фондовый рынок'], w_mx_futures: ['Derivatives', 'Срочный рынок'], w_mx_currency: ['FX market', 'Валютный рынок'],
   w_mx_otc: ['OTC with CCP', 'Внебиржевой с ЦК'], w_mx_totals: ['Total', 'Всего'], w_mx_agro: ['Agro', 'Агро'], w_mx_money: ['Money market', 'Денежный рынок'],
-  w_mx_commodity: ['Commodities', 'Товарный рынок'], w_mx_quotes: ['Quotes', 'Котировки']
+  w_mx_commodity: ['Commodities', 'Товарный рынок'], w_mx_quotes: ['Quotes', 'Котировки'],
+  ch_in_days: function(n){ return RU ? 'Через ' + n + ' дн.' : 'In ' + n + ' d' }, ch_pl: ['Profit / loss per option', 'Прибыль / убыток на опцион'],
+  ch_greeks: ['Delta and gamma vs price', 'Дельта и гамма от цены актива'], ch_decay: ['Value as expiry nears', 'Стоимость по мере приближения экспирации'],
+  ch_days_left: ['days left', 'дней до экспирации'], ch_sigma: ['±1σ move', 'Ход ±1σ'], ch_py: ['Price vs yield', 'Цена и доходность'],
+  ch_dur_line: ['Duration estimate', 'Оценка по дюрации'], ch_cf: ['Cash flows', 'Денежные потоки'], ch_nominal: ['Payment', 'Выплата'], ch_pv: ['Present value', 'Приведённая стоимость'],
+  ch_now: ['Now', 'Сейчас'], ch_fcst: ['IMF forecast', 'Прогноз МВФ'], ch_macro: ['Growth, inflation and unemployment, %', 'Рост, инфляция и безработица, %'],
+  ch_fiscal: ['Budget, current account and debt, % of GDP', 'Бюджет, текущий счёт и госдолг, % ВВП'], ch_mkt: ['Index and currency over a year, % change', 'Индекс и валюта за год, изменение в %'],
+  ch_conf_head: ['Business and consumer confidence (no leading indicator)', 'Доверие бизнеса и потребителей (без опережающего индикатора)'],
+  ch_conf_cols: [['Economy', 'Business', 'Consumers', 'Business, month', 'Consumers, month', 'As of'], ['Экономика', 'Бизнес', 'Потребители', 'Бизнес за месяц', 'Потребители за месяц', 'На']],
+  ch_conf: ['Business confidence', 'Доверие бизнеса'], ch_trend: ['Trend = 100', 'Тренд = 100'], ch_walls: ['Calls · puts by strike', 'Коллы · путы по страйкам'], ch_cum: ['Cumulative PV', 'Накопленная приведённая стоимость'], ch_cpn: ['Coupon', 'Купон'], ch_auct: ['Auction yields by term', 'Доходность на аукционах по срокам']
 };
 
 var HELP = [
@@ -950,9 +959,11 @@ function newsTitle(n){
   if (isOld(n)) return RU || !n.original ? n.title : n.original;
   return n['title_' + lang] || (foreign(n) && trMem[n.title]) || n.title || '';
 }
+var SRC_TAIL = /\s*(?:[(\[（]\s*(?:(?:sources?|источник|источники|来源|消息来源|المصدر)\s*[:：]|via\s)\s*[^()\[\]（）:：]{1,60}[)\]）]|(?:sources?|источник|来源|المصدر)\s*[:：]\s*[^.:()]{1,40})\s*[.。]?\s*$/i;
+function noSrcTail(s){ s = s || ''; for (var t = s.replace(SRC_TAIL, ''); t !== s; t = s.replace(SRC_TAIL, '')) s = t; return s }
 function newsLead(n){
-  if (isOld(n)) return RU ? n.lead || '' : '';
-  return n['lead_' + lang] || (foreign(n) && n.lead && trMem[n.lead]) || n.lead || '';
+  if (isOld(n)) return RU ? noSrcTail(n.lead) : '';
+  return noSrcTail(n['lead_' + lang] || (foreign(n) && n.lead && trMem[n.lead]) || n.lead || '');
 }
 function aiSum(n){
   var ai = n && n.ai; if (!ai) return '';

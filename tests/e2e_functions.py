@@ -139,15 +139,16 @@ def run():
         cmd(page, "TRAY")
         page.wait_for_selector("#tech-body table tbody tr", timeout=15000)
         tr = page.inner_text("#tech-body")
-        check("TRAY: 14 markets over 12 periods", page.locator("#tech-body tbody tr").count() == 14 and "YTD" in tr and "5Y*" in tr, tr[:300])
+        trh = page.eval_on_selector("#tech-body table thead", "e => e.textContent")
+        check("TRAY: 14 markets over 12 periods", page.locator("#tech-body tbody tr").count() == 14 and "YTD" in tr and "5Y*" in trh, tr[:300])
         shot(page, "f03_tray")
 
         # ---------------- company tabs ----------------
         cmd(page, "AAPL GE")
         wait_text(page, "#des-body", "P/E now", 12000)
         shot(page, "f03b_ge")
-        check("GE: P/E over five years", page.locator("#des-body .cv canvas").count() == 1 and "Forward P/E" in page.inner_text("#des-body"),
-              (page.locator("#des-body .cv canvas").count(), page.inner_text("#des-body")[:300]))
+        check("GE: P/E over five years", page.locator("#des-body .cv.ch").count() == 1 and "Forward P/E" in page.inner_text("#des-body"),
+              (page.locator("#des-body .cv.ch").count(), page.inner_text("#des-body")[:300]))
         cmd(page, "AAPL CACS")
         wait_text(page, "#des-body", "Earnings")
         check("CACS: corporate action calendar", "COMING" in page.inner_text("#des-body") and page.locator("#des-body table").count() >= 1, page.inner_text("#des-body")[:300])

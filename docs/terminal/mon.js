@@ -475,15 +475,11 @@ F.GC_TABS.WB = function(box, d){
     tb.body.appendChild(tr);
   });
   box.appendChild(tb.t);
-  var NS = 'http://www.w3.org/2000/svg', W = 520, H = 22 * rows.length + 8, svg = document.createElementNS(NS, 'svg'), mx = Math.max.apply(null, rows.map(function(r){ return r.y10 })) || 1;
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('class', 'gc-svg'); svg.style.maxWidth = W + 'px'; svg.style.height = 'auto';
-  rows.forEach(function(r, i){
-    var w = Math.max(0, r.y10) / mx * (W - 170), y = 4 + i * 22;
-    var t = document.createElementNS(NS, 'text'); t.setAttribute('x', 4); t.setAttribute('y', y + 14); t.setAttribute('fill', '#8b95a7'); t.setAttribute('font-size', '11'); t.textContent = r.c; svg.appendChild(t);
-    var rc = document.createElementNS(NS, 'rect'); rc.setAttribute('x', 40); rc.setAttribute('y', y + 3); rc.setAttribute('width', w); rc.setAttribute('height', 14); rc.setAttribute('fill', r.c === 'US' ? '#6ea8ff' : '#e0b23c'); svg.appendChild(rc);
-    var t2 = document.createElementNS(NS, 'text'); t2.setAttribute('x', 46 + w); t2.setAttribute('y', y + 14); t2.setAttribute('fill', '#e6eaf0'); t2.setAttribute('font-size', '11'); t2.textContent = num(r.y10, 2) + '%'; svg.appendChild(t2);
-  });
-  var blk = F.h4(box, TX('wb_bars')); blk.appendChild(svg);
+  var K0 = window.CH.theme(), A = window.CH.alpha, pc = function(v){ return num(v, 2) + '%' };
+  var mkb = function(k, name, col){ var y = rows.map(function(r){ return r[k] }); return y.some(function(v){ return v != null }) ? {name: name, type: 'bar', y: y, color: col, fmt: pc, lfmt: function(v){ return num(v, v >= 10 ? 1 : 2) }} : null };
+  var bars = window.CH.sized(250, {cats: rows.map(function(r){ return r.c }), catFull: function(i){ return rows[i].flag + ' ' + rows[i].name }, series: [mkb('y2', '2Y', K0.cyan), mkb('y5', '5Y', K0.blue), mkb('y10', '10Y', K0.warm), mkb('y30', '30Y', K0.violet)],
+    yfmt: function(v){ return num(v, 0) + '%' }, hl: us ? [{y: us.y, color: A(K0.blue, 0.7), label: 'UST 10Y ' + pc(us.y), dash: [4, 4], labelX: 'right', tag: false, scale: false}] : null});
+  var blk = F.h4(box, TX('wb_bars')); blk.appendChild(bars);
 };
 var MM_OF = {US: ['SOFR', 'EFFR', 'OBFR'], EA: ['ESTR'], DE: ['ESTR'], FR: ['ESTR'], IT: ['ESTR'], UK: ['SONIA'], RU: ['RUONIA', 'RUSFAR'], JP: ['TONA'], CH: ['SARON'], CA: ['CORRA'], AU: ['AONIA']};
 var CB_OF = {US: 'US', DE: 'XM', FR: 'XM', IT: 'XM', EA: 'XM', UK: 'GB', GB: 'GB', JP: 'JP', RU: 'RU', CA: 'CA', AU: 'AU', CH: 'CH', CN: 'CN', IN: 'IN', BR: 'BR', TR: 'TR'};
@@ -501,7 +497,7 @@ F.GC_TABS.BTMM = function(box, d){
   var cb = (d.cb || []).filter(function(x){ return x.c === (CB_OF[c] || c) })[0];
   var b1 = el('div', 'blk'); b1.appendChild(el('h4', null, TX('btmm_cb')));
   if (cb) {
-    F.kv(b1, [[F.locName(cb), cb.lo != null ? num(cb.lo, 2) + '–' + num(cb.hi, 2) + '%' : num(cb.rate, 2) + '%'], [TX('btmm_prev'), cb.prev != null ? num(cb.prev, 2) + '%' : '—'],
+    F.kv(b1, [[F.locName(cb), cb.lo != null ? num(cb.lo, 2) + '–' + num(cb.hi, 2) + '%' : num(cb.rate, 2) + '%'], [TX('btmm_prev'), F.prevRate(cb)],
       [TX('btmm_since'), cb.since ? dmy(cb.since) : '—']]);
   } else b1.appendChild(el('div', 'note', TX('no_data_yet')));
   if (c === 'US' && d.wirp && d.wirp.meetings && d.wirp.meetings.length) {
@@ -524,7 +520,9 @@ F.GC_TABS.BTMM = function(box, d){
     var foot = el('tfoot');
     [['2s10s', y2, y10], ['3m10y', y3m, y10], ['5s30s', y5, y30]].forEach(function(s){ if (!s[1] || !s[2]) return; var fr = el('tr'); fr.appendChild(td(s[0], 'l')); fr.appendChild(td(bp(s[2].y, s[1].y) + TX('bp'), 'num ' + (s[2].y < s[1].y ? 'down' : ''))); fr.appendChild(td('')); fr.appendChild(td('')); foot.appendChild(fr) });
     tb.t.appendChild(foot);
-    var b3 = F.h4(box, TX('btmm_curve', dmy(cv.date))); b3.appendChild(tb.t);
+    var b3 = F.h4(box, TX('btmm_curve', dmy(cv.date)));
+    if (cv.x && cv.x.length > 1) { var cw = el('div', 'gc-wrap'); cw.style.margin = '0 -10px 6px'; b3.appendChild(cw); F.drawCurves(cw, [{c: c, cv: cv}], cv) }
+    b3.appendChild(tb.t);
   } else box.appendChild(el('div', 'note', TX('btmm_nocurve')));
   var cur = CUR_OF[c], ev = ((T.data() && T.data().calendar) || []).filter(function(e){ return e.country === cur && new Date(e.ts) > Date.now() - 864e5 });
   var b4 = F.h4(box, TX('btmm_eco', cur || c));
@@ -546,6 +544,12 @@ F.GC_TABS.MMR = function(box, d){
     tb.body.appendChild(tr);
   });
   box.appendChild(tb.t);
+  var K0 = window.CH.theme(), withCb = mm.map(function(x){ var cb = (d.cb || []).filter(function(z){ return z.c === (CB_OF[x.c] || x.c) })[0]; return {x: x, cb: cb ? cb.rate : null} });
+  var blk = F.h4(box, TX('mmr_title'));
+  blk.appendChild(window.CH.sized(230, {cats: mm.map(function(x){ return x.k }), catFull: function(i){ return mm[i].k + ' · ' + (I.ru ? mm[i].ru || mm[i].en : I.country(mm[i].c, mm[i].en)) },
+    series: [{name: TX('mmr_cols')[2], type: 'bar', y: mm.map(function(x){ return x.v }), color: K0.blue, fmt: function(v){ return num(v, 3) + '%' }, lfmt: function(v){ return num(v, 2) + '%' }},
+      {name: TX('mmr_cols')[4], type: 'bar', y: withCb.map(function(x){ return x.cb }), color: window.CH.alpha(K0.warm, 0.75), fmt: function(v){ return num(v, 2) + '%' }, lfmt: function(v){ return num(v, 2) + '%' }}],
+    yfmt: function(v){ return num(v, 0) + '%' }}));
 };
 var srch = {type: 'Bill', q: ''};
 F.GC_TABS.SRCH = function(box){
@@ -563,6 +567,18 @@ F.GC_TABS.SRCH = function(box){
     var list = rows.filter(function(x){
       return x.security_type === srch.type && (!srch.q || (x.cusip + ' ' + x.security_term + (x.inflation_index_security ? ' TIPS' : '') + (x.floating_rate ? ' FRN' : '')).toUpperCase().indexOf(srch.q) >= 0);
     });
+    var K0 = window.CH.theme(), PAL = [K0.cyan, K0.blue, K0.warm, K0.violet, K0.up, K0.down, '#f472b6', '#e07a3c', '#8b95a7'], terms = {};
+    list.forEach(function(x){
+      var y = x.high_yield != null ? x.high_yield : x.high_investment_rate != null ? x.high_investment_rate : x.high_discnt_rate; if (y == null) return;
+      var t = String(x.security_term).replace(/\s*\(.*\)$/, '') + (x.inflation_index_security ? ' TIPS' : '') + (x.floating_rate ? ' FRN' : '');
+      (terms[t] = terms[t] || []).push([Date.parse(x.auction_date + 'T00:00:00Z') / 1000, y]);
+    });
+    var tk = Object.keys(terms).filter(function(k){ return terms[k].length >= 2 }).sort(function(a, b){ return termDays(a) - termDays(b) }).slice(0, 9);
+    if (tk.length) {
+      var sr = tk.map(function(k, i){ var p = terms[k].sort(function(a, b){ return a[0] - b[0] }); return {name: k, color: PAL[i % PAL.length], t: p.map(function(z){ return z[0] }), v: p.map(function(z){ return z[1] }), width: 1.6} });
+      var bl = F.h4(out, TX('ch_auct')), c = el('div', 'cv'); c.style.flex = 'none'; c.style.height = '260px'; bl.appendChild(c);
+      F.drawLines(c, sr, {legend: true, yfmt: function(v){ return num(v, 2) + '%' }, extremes: false});
+    }
     var tb = table(cols(TX('srch_cols'), [0, 1]));
     list.slice(0, 200).forEach(function(x){
       var tr = el('tr'), term = x.security_term + (x.inflation_index_security ? ' TIPS' : '') + (x.floating_rate ? ' FRN' : '') + (x.reopening ? ' ' + TX('srch_reopen') : '');
@@ -586,6 +602,7 @@ F.GC_TABS.SRCH = function(box){
     paint();
   }).catch(function(){ clear(out); out.appendChild(el('div', 'empty', TX('srch_wait'))) });
 };
+function termDays(t){ var m = /(\d+)-(Day|Week|Month|Year)/.exec(t), extra = /Year (\d+)-Month/.exec(t); if (!m) return 1e9; return +m[1] * {Day: 1, Week: 7, Month: 30.4, Year: 365.25}[m[2]] + (extra ? +extra[1] * 30.4 : 0) }
 function openGcTab(tab, arg){ gcArg = arg ? String(arg).trim().toUpperCase().split(/\s+/)[0] : gcArg; if (arg && tab === 'BTMM') store('btmm_c', gcArg); F.openGc(tab) }
 
 /* ======================= news topics ======================= */

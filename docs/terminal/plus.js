@@ -53,7 +53,7 @@ function chips(box, list, cur, pick){
   list.forEach(function(x){ var b = el('button', 'chipbtn' + (x[0] === cur ? ' on' : ''), x[1]); b.type = 'button'; b.onclick = function(){ pick(x[0]) }; f.appendChild(b) });
   box.appendChild(f); return f;
 }
-function cv(box, h){ var c = el('div', 'cv'); c.style.flex = 'none'; c.style.height = (h || 230) + 'px'; box.appendChild(c); return c }
+function cv(box, h){ var c = el('div', 'cv'); c.style.flex = 'none'; c.style.height = 'max(' + (h || 230) + 'px, ' + Math.round((h || 230) / 7.2) + 'vh)'; box.appendChild(c); return c }
 function wait(box){ F.loading(box); return box }
 function bad(box, k){ box.appendChild(el('div', 'err', TX(k || 'pl_bad'))) }
 function ts(d){ return Date.parse(String(d).slice(0, 10) + 'T00:00:00Z') / 1000 }
@@ -70,32 +70,14 @@ function svg(tag, attrs, parent){
 function xyChart(box, sets, o){
   o = o || {};
   var wrap = el('div', 'blk'); box.appendChild(wrap);
-  var W = Math.max(320, (wrap.clientWidth || 600) - 20), H = o.h || 220, L = 8, R = 62, Tp = 8, B = 22;
-  var s = svg('svg', {viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, 'class': 'gc-svg'}, wrap); s.style.height = H + 'px';
-  var xs = [], ys = [];
-  sets.forEach(function(st){ st.pts.forEach(function(p){ if (isFinite(p[0]) && isFinite(p[1])) { xs.push(p[0]); ys.push(p[1]) } }) });
-  if (!xs.length) return wrap;
-  var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
-  var py = (y1 - y0) * 0.08 || 1; y0 -= py; y1 += py;
-  var X = function(v){ return L + (v - x0) / ((x1 - x0) || 1) * (W - L - R) }, Y = function(v){ return Tp + (y1 - v) / ((y1 - y0) || 1) * (H - Tp - B) };
-  var text = function(x, y, t, a){ var e = svg('text', {x: x, y: y, fill: '#6b7585', 'font-size': 11, 'text-anchor': a || 'start'}, s); e.textContent = t };
-  for (var k = 0; k <= 4; k++) {
-    var v = y0 + (y1 - y0) * k / 4; svg('line', {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: 'rgba(255,255,255,0.06)'}, s);
-    text(W - R + 6, Y(v) + 4, (o.yf || function(z){ return fmt(z, 2) })(v));
-    var xv = x0 + (x1 - x0) * k / 4; text(Math.min(Math.max(X(xv), L + 18), W - R - 18), H - 6, (o.xf || function(z){ return fmt(z, 2) })(xv), 'middle');
-  }
-  if (y0 < 0 && y1 > 0) svg('line', {x1: L, x2: W - R, y1: Y(0), y2: Y(0), stroke: 'rgba(255,255,255,0.25)'}, s);
-  if (o.vx != null && o.vx >= x0 && o.vx <= x1) svg('line', {x1: X(o.vx), x2: X(o.vx), y1: Tp, y2: H - B, stroke: 'rgba(255,255,255,0.25)', 'stroke-dasharray': '3 4'}, s);
-  sets.forEach(function(st){
-    if (st.dots) { st.pts.forEach(function(p){ if (isFinite(p[1])) svg('circle', {cx: X(p[0]).toFixed(1), cy: Y(p[1]).toFixed(1), r: 1.8, fill: st.color, 'fill-opacity': 0.55}, s) }); return }
-    var d = ''; st.pts.forEach(function(p){ if (isFinite(p[1])) d += (d ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1) });
-    if (d) svg('path', {d: d, fill: 'none', stroke: st.color, 'stroke-width': st.w || 2, 'stroke-dasharray': st.dash || ''}, s);
+  var dash = function(d){ return d ? String(d).split(/[\s,]+/).map(Number) : null };
+  var ser = sets.filter(Boolean).map(function(st){
+    return {name: st.name, color: st.color, type: st.dots ? 'dots' : st.type || 'line', x: st.pts.map(function(p){ return p[0] }), y: st.pts.map(function(p){ return p[1] }), width: st.w || 2,
+      dash: dash(st.dash), fill: st.fill, axis: st.axis, tag: st.tag, dots: st.markers, fmt: st.fmt, extremes: st.extremes};
   });
-  if (sets.some(function(x){ return x.name })) {
-    var lg = el('div', 'legend');
-    sets.forEach(function(x){ if (!x.name) return; var sp = el('span'), ic = el('i'); ic.style.background = x.color; sp.appendChild(ic); sp.appendChild(document.createTextNode(x.name)); lg.appendChild(sp) });
-    wrap.appendChild(lg);
-  }
+  var vl = (o.vl || []).slice(); if (o.vx != null) vl.push({x: o.vx, color: 'rgba(230,234,240,.45)', label: o.vxLabel, dash: [3, 4]});
+  wrap.appendChild(window.CH.sized(o.h || 220, {series: ser, xfmt: o.xf, yfmt: o.yf, y2fmt: o.y2f, vl: vl, hl: o.hl, bands: o.bands, xbands: o.xbands, scatter: sets.some(function(x){ return x && x.dots }),
+    title: o.title, extremes: o.extremes, zero: o.zero, xfull: o.xfull, deltas: o.deltas, fill: o.fill, notes: o.notes, yTitle: o.yTitle, xTitle: o.xTitle, tags: o.tags, focusX: o.focusX, xticks: o.xticks, xmap: o.xmap}));
   return wrap;
 }
 var curDN = (function(){ try { return new Intl.DisplayNames([I.lang], {type: 'currency'}) } catch(e){ return null } })();
@@ -213,14 +195,29 @@ function drawOvme(box, st, seq){
       [TX('pl_intr'), px(intr)], [TX('pl_tv'), px(g.p - intr)], [TX('pl_be'), px(call ? K + g.p : K - g.p)], [TX('pl_pitm'), num(g.itm * 100, 1) + '%'],
       m ? [TX('pl_iv'), iv != null ? num(iv * 100, 2) + '%' : '—'] : null, hv ? [TX('pl_hv'), num(hv * 100, 1) + '%'] : null
     ]);
-    var lo = Math.min(S, K) * 0.6, hi = Math.max(S, K) * 1.4, ex = [], now = [];
-    for (var i = 0; i <= 120; i++) {
-      var X = lo + (hi - lo) * i / 120;
+    var K0 = window.CH.theme(), A = window.CH.alpha, lo = Math.min(S, K) * 0.6, hi = Math.max(S, K) * 1.4, ex = [], now = [], mid = [], dl = [], gm = [];
+    var half = Math.floor(d / 2), Th = (d - half) / 365, sig = v / 100 * Math.sqrt(Tt), be = call ? K + g.p : K - g.p;
+    for (var i = 0; i <= 160; i++) {
+      var X = lo + (hi - lo) * i / 160, b0 = bs(X, K, Tt, v / 100, r / 100, q / 100, call);
       ex.push([X, Math.max(0, call ? X - K : K - X) - g.p]);
-      now.push([X, bs(X, K, Tt, v / 100, r / 100, q / 100, call).p - g.p]);
+      now.push([X, b0.p - g.p]); dl.push([X, b0.d]); gm.push([X, b0.g]);
+      if (half > 0 && half < d) mid.push([X, bs(X, K, Th, v / 100, r / 100, q / 100, call).p - g.p]);
     }
-    xyChart(out, [{pts: now, color: '#6ea8ff', name: TX('pl_today')}, {pts: ex, color: '#e0b23c', name: TX('pl_expiry'), dash: '5 4'}],
-      {vx: S, xf: function(z){ return fmt(z, z >= 100 ? 0 : 2) }, yf: function(z){ return fmt(z, Math.abs(z) >= 100 ? 0 : 2) }});
+    var xf = function(z){ return fmt(z, z >= 100 ? 0 : 2) }, pf = function(z){ return (z > 0 ? '+' : '') + fmt(z, Math.abs(z) >= 100 ? 0 : 2) };
+    xyChart(out, [{pts: now, color: K0.blue, name: TX('pl_today'), w: 2.2}, mid.length ? {pts: mid, color: K0.violet, name: TX('ch_in_days', half), w: 1.6, dash: '2 3'} : null,
+      {pts: ex, color: K0.warm, name: TX('pl_expiry'), dash: '6 4', w: 1.8}],
+      {h: 300, title: TX('ch_pl'), xf: xf, yf: pf, zero: true, extremes: false, focusX: S,
+        vl: [{x: S, color: A(K0.text, 0.55), label: TX('pl_spot') + ' ' + xf(S)}, {x: K, color: A(K0.muted, 0.6), label: TX('pl_strike') + ' ' + xf(K)}, be > lo && be < hi ? {x: be, color: K0.warm, label: TX('pl_be') + ' ' + xf(be)} : null],
+        xbands: sig > 0 ? [{x0: S * Math.exp(-sig), x1: S * Math.exp(sig), color: A(K0.blue, 0.07), label: TX('ch_sigma')}] : null});
+    var two = el('div', 'ch-grid'); out.appendChild(two);
+    two.appendChild(window.CH.sized(240, {title: TX('ch_greeks'), series: [{name: 'Delta', x: dl.map(function(p){ return p[0] }), y: dl.map(function(p){ return p[1] }), color: K0.cyan, width: 2},
+      {name: 'Gamma', x: gm.map(function(p){ return p[0] }), y: gm.map(function(p){ return p[1] }), color: K0.violet, axis: 'y2', width: 1.6}],
+      xfmt: xf, yfmt: function(z){ return num(z, 2) }, y2fmt: function(z){ return num(z, Math.abs(z) < 0.01 ? 4 : 3) }, vl: [{x: S, color: A(K0.text, 0.5)}, {x: K, color: A(K0.muted, 0.5)}], extremes: false, deltas: false, fill: false, focusX: S}));
+    var dd = [], vv = [], ii = [], stp = Math.max(1, Math.ceil(d / 120));
+    for (var k = 0; k <= d; k += stp) { dd.push(k); vv.push(bs(S, K, (d - k) / 365, v / 100, r / 100, q / 100, call).p); ii.push(intr) }
+    if (dd[dd.length - 1] !== d) { dd.push(d); vv.push(intr); ii.push(intr) }
+    two.appendChild(window.CH.sized(240, {title: TX('ch_decay'), focusX: 0, series: [{name: TX('pl_price'), x: dd, y: vv, color: K0.blue, width: 2, fill: true, dots: false}, {name: TX('pl_intr'), x: dd, y: ii, color: K0.faint, dash: [4, 4], tag: false, dots: false}],
+      xfmt: function(z){ return fmt(d - z, 0) }, xfull: function(z){ return TX('ch_days_left') + ': ' + fmt(d - z, 0) }, xTitle: TX('ch_days_left'), yfmt: function(z){ return fmt(z, z >= 100 ? 0 : 2) }, extremes: false}));
   }
   calc(fm.vals());
   if (st.arg) go(fm.vals(), true);
@@ -274,6 +271,22 @@ function drawYas(box){
       [TX('pl_mac'), num(b.mac, 3)], [TX('pl_mod'), num(b.mod, 3)], [TX('pl_conv'), num(b.conv, 2)], ['DV01', num(b.dv01, 4)],
       [TX('pl_cy'), num(c / b.clean * 100, 3) + '%'], [TX('pl_ncf'), String(b.rows.length)]
     ]);
+    var K0 = window.CH.theme(), y0 = y * 100, span = Math.max(1.5, Math.abs(y0) * 0.6), yy = [], pp = [], tl = [];
+    for (var i = 0; i <= 90; i++) {
+      var yi = Math.max(-1, y0 - span) + (y0 + span - Math.max(-1, y0 - span)) * i / 90, bb = bond(settle, mat, c / 100, f, yi / 100);
+      if (!bb) continue; yy.push(yi); pp.push(bb.clean); tl.push(b.clean - b.mod * b.dirty * (yi - y0) / 100);
+    }
+    var two = el('div', 'ch-grid'); out.appendChild(two);
+    two.appendChild(window.CH.sized(250, {title: TX('ch_py'), series: [{name: TX('pl_clean'), x: yy, y: pp, color: K0.blue, width: 2.2, fill: true}, {name: TX('ch_dur_line'), x: yy, y: tl, color: K0.faint, dash: [5, 4], tag: false}],
+      xfmt: function(z){ return num(z, Math.abs(z) >= 10 ? 1 : 2) + '%' }, xfull: function(z){ return TX('pl_ytm') + ' ' + num(z, 2) + '%' }, yfmt: function(z){ return num(z, z >= 100 ? 1 : 2) },
+      vl: [{x: y0, color: K0.warm, label: TX('ch_now') + ' ' + num(y0, 2) + '%'}], hl: [{y: b.clean, color: window.CH.alpha(K0.warm, 0.6), dash: [2, 3], tag: false, scale: false}], extremes: false, fill: false, focusX: y0}));
+    var cum = 0, cumv = b.rows.map(function(r){ cum += r[3]; return cum }), last = b.rows.length - 1;
+    two.appendChild(window.CH.sized(250, {title: TX('ch_cf'), cats: b.rows.map(function(r){ return F.dmShort(isoDay(r[0])) }),
+      catFull: function(i){ return F.dmy(isoDay(b.rows[i][0])) },
+      series: [{name: TX('ch_cpn'), type: 'bar', y: b.rows.map(function(r, i){ return i === last ? r[1] - 100 : r[1] }), color: window.CH.alpha(K0.blue, 0.55), lfmt: function(z){ return num(z, 2) }},
+        {name: TX('ch_pv'), type: 'bar', y: b.rows.map(function(r, i){ return i === last ? r[3] * (r[1] - 100) / r[1] : r[3] }), color: K0.warm, lfmt: function(z){ return num(z, 2) }},
+        {name: TX('ch_cum'), y: cumv, color: K0.cyan, axis: 'y2', width: 1.8, dots: false}],
+      yfmt: function(z){ return num(z, 2) }, y2fmt: function(z){ return num(z, 0) }, barLabels: b.rows.length <= 10, zero2: true}));
     var tb = table(F.cols(TX('pl_cf_cols')));
     b.rows.forEach(function(r){
       var tr = el('tr'); tr.appendChild(td(F.dmy(isoDay(r[0])), 'l'));
@@ -432,9 +445,8 @@ function drawNgas(box, st, seq){
       [TX('pl_yoy'), y ? pct((s.p[0][1] / y - 1) * 100, 1) : '—', y ? cls(s.p[0][1] - y) : null], h && ['Henry Hub', '$' + num(h.p[0][1], 2)]]);
     eLine(box, s, TX('pl_e_ngstor') + ', ' + eUnit(s), '#56c1d6');
     var p = s.p.slice(0, 53).reverse(), ch = [];
-    for (var i = 1; i < p.length; i++) ch.push({label: F.dmShort(p[i][0]).replace(/\s.*$/, ''), values: [p[i][1] - p[i - 1][1]], fmt: function(v){ return (v > 0 ? '+' : '') + fmt(v, 0) + ' ' + eUnit(s) }});
-    var lastM = '';
-    if (ch.length) { var bl = el('div', 'blk'); bl.appendChild(el('h4', null, TX('pl_inj'))); bl.appendChild(F.svgBars(ch.slice(-26).map(function(r){ if (r.label === lastM) r.label = ''; else lastM = r.label; return r }), ['v'], [function(v){ return v >= 0 ? '#2fbf71' : '#ef5350' }], 130)); box.appendChild(bl) }
+    for (var i = 1; i < p.length; i++) ch.push({label: I.dm(p[i][0]), full: F.dmy(p[i][0]), values: [p[i][1] - p[i - 1][1]], fmt: function(v){ return (v > 0 ? '+' : '') + fmt(v, 0) + ' ' + eUnit(s) }});
+    if (ch.length) { var bl = el('div', 'blk'); bl.appendChild(el('h4', null, TX('pl_inj'))); bl.appendChild(F.svgBars(ch.slice(-26), ['v'], [function(v){ return v >= 0 ? '#2fbf71' : '#ef5350' }], 180)); box.appendChild(bl) }
     if (h) eLine(box, h, 'Henry Hub, $/MMBtu', '#e0b23c');
   });
 }
@@ -459,14 +471,14 @@ function drawIfmo(box, st, seq){
         tr.appendChild(td(num(r.rate, 2) + '%', 'num')); tr.appendChild(td(r.inf == null ? '—' : num(r.inf, 1) + '%', 'num'));
         tr.appendChild(td(r.real == null ? '—' : (r.real > 0 ? '+' : '') + num(r.real, 2) + '%', 'num ' + cls(r.real)));
         tr.appendChild(td(r.inf2 == null ? '—' : num(r.inf2, 1) + '%', 'num'));
-        tr.appendChild(td(r.x.since ? F.dmy(r.x.since) + (r.x.prev != null ? ' (' + num(r.x.prev, 2) + '%)' : '') : '—', 'num'));
+        tr.appendChild(td(F.sinceRate(r.x), 'num'));
         tb.body.appendChild(tr);
       });
       box.appendChild(tb.t);
       var withReal = list.filter(function(r){ return r.real != null });
       if (withReal.length) {
         var bl = el('div', 'blk'); bl.appendChild(el('h4', null, TX('pl_real')));
-        bl.appendChild(F.svgBars(withReal.map(function(r){ return {label: r.x.c, values: [r.real], fmt: function(v){ return (v > 0 ? '+' : '') + fmt(v, 2) + '%' }} }), ['v'], [function(v){ return v >= 0 ? '#2fbf71' : '#ef5350' }], 140));
+        bl.appendChild(F.svgBars(withReal.map(function(r){ return {label: r.x.c, full: (r.x.flag || '') + ' ' + F.locName(r.x), values: [r.real], fmt: function(v){ return (v > 0 ? '+' : '') + fmt(v, 2) + '%' }} }), ['v'], [function(v){ return v >= 0 ? '#2fbf71' : '#ef5350' }], 200, {yfmt: function(v){ return num(v, 0) + '%' }}));
         box.appendChild(bl);
       }
     }
@@ -486,7 +498,7 @@ function drawWira(box, st, seq){
     var out = el('div'); box.appendChild(out);
     $('nrg-sub').textContent = d.source || '';
     var top = rows.slice(0, 15), bl = el('div', 'blk');
-    bl.appendChild(F.svgBars(top.map(function(r){ return {label: r.c, values: [r.tot - (r.gold || 0), r.gold || 0], fmt: function(v, k){ return r.name + ' · ' + TX(k ? 'pl_gold' : 'pl_fxonly') + ' $' + fmt(v, 0) + TX('pl_bn') }} }), ['fx', 'gold'], ['#6ea8ff', '#e0b23c'], 130));
+    bl.appendChild(F.svgBars(top.map(function(r){ return {label: r.c, full: r.name, values: [r.tot - (r.gold || 0), r.gold || 0], fmt: function(v, k){ return TX(k ? 'pl_gold' : 'pl_fxonly') + ' $' + fmt(v, 0) + TX('pl_bn') }} }), ['fx', 'gold'], ['#6ea8ff', '#e0b23c'], 200, {yfmt: function(v){ return '$' + fmt(v, 0) + TX('pl_bn') }, names: [TX('pl_fxonly'), TX('pl_gold')]}));
     box.insertBefore(bl, f);
     function paint(){
       clear(out);
@@ -640,7 +652,7 @@ function drawWbg(box, st, seq){
       var list = sortBy(rows, function(r){ return r[wbg.sk] }, wbg.sd), head = TX('pl_wbg_cols'), keys = [null, 'lp', 'usd', 'ppp', 'ex', 'raw', 'adj', 'praw'];
       var bars = sortBy(rows.filter(function(r){ return r.raw != null && r.c !== 'USA' }), function(r){ return r.raw }, -1), pick = bars.slice(0, 10).concat(bars.slice(-10));
       var bl = el('div', 'blk');
-      bl.appendChild(F.svgBars(pick.map(function(r){ return {label: r.c, values: [r.raw], fmt: function(v){ return r.name + ' ' + pct(v, 1) }} }), ['v'], [function(v){ return v >= 0 ? '#2fbf71' : '#ef5350' }], 140));
+      bl.appendChild(F.svgBars(pick.map(function(r){ return {label: r.c, full: r.name, values: [r.raw], fmt: function(v){ return pct(v, 1) }} }), ['v'], [function(v){ return v >= 0 ? '#2fbf71' : '#ef5350' }], 200, {yfmt: function(v){ return num(v, 0) + '%' }}));
       box.appendChild(bl);
       var tb = sortTable(head.map(function(t, i){ return {t: t, k: keys[i], l: i === 0} }), rows, wbg, 'raw', paint);
       list.forEach(function(r){
@@ -788,15 +800,26 @@ function drawGf(box, st, seq){
     chips(out, list, gf.m, function(k){ gf.m = k; keep('pl_gf', gf); paint() });
     var label = function(r){ return gf.p === 'q' ? F.dmShort(r.end) : String(r.end).slice(0, 4) };
     var f = function(v){ if (v == null) return '—'; if (isPct) return num(v, 1) + '%'; if (gf.m === 'eps' || gf.m === 'salesPerShare') return '$' + num(v, 2); if (gf.m === 'totalDebtToEquity') return num(v, 2); return F.money(v) };
-    var bl = el('div', 'blk');
-    bl.appendChild(F.svgBars(rows.map(function(r){ return {label: label(r), values: [val(r)], fmt: function(v){ return f(v) }} }), ['v'], [function(v){ return v >= 0 ? '#6ea8ff' : '#ef5350' }], 160));
+    var all = (gf.p === 'q' ? src.quarterly : src.annual) || [];
+    var ago = function(r, days, tol){ var t = Date.parse(r.end), best = null, bd = Infinity; all.forEach(function(x){ var dd = Math.abs((t - Date.parse(x.end)) / 864e5 - days); if (x !== r && dd <= tol && dd < bd) { bd = dd; best = x } }); return best };
+    var gr = function(a, b){ return a == null || b == null || !b ? null : isPct ? a - b : (a / Math.abs(b) - (b < 0 ? -1 : 1)) * 100 };
+    var yoyOf = function(r){ var p = ago(r, gf.p === 'q' ? 364 : 365, gf.p === 'q' ? 30 : 60); return p ? gr(val(r), val(p)) : null };
+    var qoqOf = function(r){ var p = ago(r, 91, 25); return p ? gr(val(r), val(p)) : null };
+    var mName = list.filter(function(m){ return m[0] === gf.m })[0][1], gfmt = function(g){ return g == null ? '—' : isPct ? (g > 0 ? '+' : '') + num(g, 1) + TX('pl_pp') : pct(g, 1) };
+    var vals = rows.map(val), yoys = rows.map(yoyOf), any = yoys.filter(function(v){ return v != null }).length >= 2;
+    var bl = el('div', 'blk'), K0 = window.CH.theme();
+    bl.appendChild(window.CH.sized(240, {cats: rows.map(label), series: [
+      {name: mName, type: 'bar', y: vals, color: K0.blue, colorFn: function(v){ return v >= 0 ? K0.blue : K0.down }, fmt: f, lfmt: function(v){ return isPct ? num(v, 1) + '%' : gf.m === 'eps' || gf.m === 'salesPerShare' ? num(v, 2) : window.CH.compact(v) }},
+      any ? {name: TX('pl_yoy_c'), y: yoys, color: K0.warm, axis: 'y2', width: 1.8, fmt: gfmt, dots: true} : null],
+      yfmt: isPct ? function(v){ return num(v, 0) + '%' } : gf.m === 'eps' || gf.m === 'salesPerShare' ? function(v){ return '$' + num(v, 2) } : function(v){ return window.CH.compact(v) },
+      y2fmt: isPct ? function(v){ return (v > 0 ? '+' : '') + num(v, 1) } : function(v){ return (v > 0 ? '+' : '') + num(v, 0) + '%' }, zero2: true,
+      catFull: function(i){ return gf.p === 'q' ? F.dmy(rows[i].end) : String(rows[i].end).slice(0, 4) }}));
     out.appendChild(bl);
-    var lag = gf.p === 'q' ? 4 : 1, tb = table(F.cols([names[0], list.filter(function(m){ return m[0] === gf.m })[0][1], TX('pl_yoy_c')].concat(gf.p === 'q' ? [TX('pl_qoq')] : []), [0]));
-    rows.slice().reverse().forEach(function(r, i, arr){
-      var v = val(r), y = arr[i + lag] ? val(arr[i + lag]) : null, q = arr[i + 1] ? val(arr[i + 1]) : null;
-      var gr = function(a, b){ return a == null || b == null || !b ? null : isPct ? a - b : (a / Math.abs(b) - (b < 0 ? -1 : 1)) * 100 };
+    var tb = table(F.cols([names[0], mName, TX('pl_yoy_c')].concat(gf.p === 'q' ? [TX('pl_qoq')] : []), [0]));
+    rows.slice().reverse().forEach(function(r){
+      var v = val(r);
       var tr = el('tr'); tr.appendChild(td(gf.p === 'q' ? F.dmy(r.end) : String(r.end).slice(0, 4), 'l')); tr.appendChild(td(f(v), 'num'));
-      [gr(v, y)].concat(gf.p === 'q' ? [gr(v, q)] : []).forEach(function(g){ tr.appendChild(td(g == null ? '—' : isPct ? (g > 0 ? '+' : '') + num(g, 1) + TX('pl_pp') : pct(g, 1), 'num ' + cls(g))) });
+      [yoyOf(r)].concat(gf.p === 'q' ? [qoqOf(r)] : []).forEach(function(g){ tr.appendChild(td(gfmt(g), 'num ' + cls(g))) });
       tb.body.appendChild(tr);
     });
     out.appendChild(tb.t);

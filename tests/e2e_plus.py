@@ -154,7 +154,8 @@ def run():
         wait_text(page, "#calc-body", "Delta")
         page.wait_for_function("() => document.querySelector('#calc-body input[name=S]').value !== '100'", timeout=15000)
         check("OVME AAPL: spot and volatility come from AAPL's history", page.eval_on_selector("#calc-body input[name=S]", "e => +e.value > 0"))
-        check("OVME: a payoff chart", page.locator("#calc-body svg path").count() >= 2)
+        ov = E.charts(page, "#calc-body")
+        check("OVME: payoff, greeks and time-decay charts", len(ov) == 3 and len(ov[0]["series"]) >= 2 and all(c["ink"] > 300 for c in ov), ov)
         page.fill("#calc-body input[name=m]", "5")
         page.click("#calc-body button.solid")
         wait_text(page, "#calc-body", "Implied vol.")
@@ -176,18 +177,20 @@ def run():
 
         cmd(page, "AAPL BETA")
         wait_text(page, "#calc-body", "Adjusted beta")
-        check("BETA: scatter with a regression line", page.locator("#calc-body svg circle").count() > 20)
+        bt = E.charts(page, "#calc-body")
+        check("BETA: scatter with a regression line", E.points(bt, "dots") > 20 and E.points(bt, "line") == 2, bt)
 
         cmd(page, "NRG")
         wait_text(page, "#nrg-body", "Refinery utilization")
-        check("NRG: six weekly series and two charts", page.locator("#nrg-body table tbody tr").count() == 6 and page.locator("#nrg-body .cv canvas").count() == 2)
+        check("NRG: six weekly series and two charts", page.locator("#nrg-body table tbody tr").count() == 6 and len(E.charts(page, "#nrg-body")) == 2)
         check("NRG: crude in million barrels with the weekly change", "427.0" in page.inner_text("#nrg-body") and "0.9" in page.inner_text("#nrg-body table tbody tr:first-child td:nth-child(4)"))
         shot(page, "p3_nrg")
         cmd(page, "NGAS")
         wait_text(page, "#nrg-body", "Weekly change")
-        check("NGAS: storage, weekly bars, Henry Hub", page.locator("#nrg-body .cv canvas").count() == 2 and page.locator("#nrg-body svg rect").count() > 10)
-        labels = [t for t in page.eval_on_selector_all("#nrg-body .blk svg text", "es => es.map(e => e.textContent.trim())") if t and not t.startswith(("+", "-", "−"))]
-        check("NGAS: each month named once under the weekly bars", len(labels) == len(set(labels)) and len(labels) >= 3, labels)
+        ng = E.charts(page, "#nrg-body")
+        check("NGAS: storage, weekly bars, Henry Hub", len(ng) == 3 and E.points(ng, "bar") > 10, ng)
+        labels = [c for x in ng if x["cats"] for c in x["cats"]]
+        check("NGAS: each week named once under the weekly bars", len(labels) == len(set(labels)) and len(labels) >= 3, labels)
 
         cmd(page, "IFMO")
         page.wait_for_selector("#nrg-body table")
@@ -221,7 +224,7 @@ def run():
 
         cmd(page, "EQBT SPY")
         wait_text(page, "#lab-body", "Max drawdown", 20000)
-        check("EQBT: strategy against buy and hold with a chart", page.locator("#lab-body .cv canvas").count() == 1)
+        check("EQBT: strategy against buy and hold with a chart", len(E.charts(page, "#lab-body")) == 1)
         shot(page, "p5_eqbt")
         cmd(page, "HP SBER")
         wait_text(page, "#hp-sub", "moex")
