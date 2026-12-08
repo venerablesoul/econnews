@@ -1085,5 +1085,8 @@ C['ИСТОРИЯ'] = C.LAST; C['СНИМОК'] = C.GRAB;
 ['OVME', 'BETA', 'GF', 'EQBT'].forEach(function(k){ T.SUFFIX[k] = 1 });
 
 window.PLUS = {shot: shot, bs: bs, impliedVol: impliedVol, bond: bond, bondYield: bondYield, backtest: backtest, btStats: btStats, positions: positions, regress: regress, align: align,
-  histVol: histVol, remember: remember, FUT: FUT, FXL: FXL, panels: {calc: PCALC, nrg: PNRG, glob: PGLOB, lab: PLAB}};
+  histVol: histVol, remember: remember, FUT: FUT, FXL: FXL, panels: {calc: PCALC, nrg: PNRG, glob: PGLOB, lab: PLAB},
+  h: {Panel: Panel, px: px, N: N, saved: saved, keep: keep, form: form, stat: stat, chips: chips, cv: cv, wait: wait, bad: bad, ts: ts,
+    sortTable: sortTable, sortBy: sortBy, xyChart: xyChart, curName: curName, regName: regName, per: per, PERS: PERS, perf: perf,
+    perfRow: perfRow, perfHead: perfHead, grpRow: grpRow, fxData: fxData, LX: LX}};
 })();

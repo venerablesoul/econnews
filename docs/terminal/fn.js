@@ -311,27 +311,27 @@ var PANELS = [
   {id:'p-tech', code:'TECH', name:TX('fn_tech')}, {id:'p-mon', code:'MOV', name:TX('fn_mon')}, {id:'p-map', code:'MAP', name:TX('fn_map')},
   {id:'p-gex', code:'GEX', name:TX('fn_gex')}, {id:'p-flow', code:'FLOW', name:TX('fn_flow')},
   {id:'p-calc', code:'OVME', name:TX('fn_calc')}, {id:'p-nrg', code:'NRG', name:TX('fn_nrg')}, {id:'p-glob', code:'WF', name:TX('fn_glob')}, {id:'p-lab', code:'EQBT', name:TX('fn_lab')},
-  {id:'p-all', code:'SCAN', name:TX('fn_all')}
+  {id:'p-all', code:'SCAN', name:TX('fn_all')}, {id:'p-fi', code:'FWCV', name:TX('fn_fi')}, {id:'p-wld', code:'CBQ', name:TX('fn_wld')}
 ];
 var LAYOUTS = {
   '1': {cols:'minmax(330px,26%) 1fr minmax(320px,25%)', rows:'62% 38%', areas:'"a b c" "a d e"', slots:['a','b','c','d','e'],
         def:['p-mkt','p-chart','p-crypto','p-news','p-eco'],
         pref:{'p-des':'c','p-gc':'c','p-my':'c','p-crypto':'c','p-hp':'b','p-eqs':'b','p-imap':'b','p-ana':'b','p-chart':'b','p-news':'d','p-eco':'e','p-trd':'e','p-mkt':'a',
               'p-tech':'b','p-mon':'b','p-map':'b','p-gex':'b','p-flow':'b',
-              'p-calc':'c','p-nrg':'b','p-glob':'b','p-lab':'b','p-all':'b'}},
+              'p-calc':'c','p-nrg':'b','p-glob':'b','p-lab':'b','p-all':'b','p-fi':'b','p-wld':'b'}},
   '4': {cols:'1fr 1fr', rows:'1fr 1fr', areas:'"a b" "c d"', slots:['a','b','c','d'], def:['p-chart','p-des','p-news','p-mkt'],
         pref:{'p-chart':'a','p-hp':'a','p-imap':'a','p-ana':'a','p-eqs':'c','p-des':'b','p-gc':'b','p-my':'d','p-mkt':'d','p-news':'c','p-eco':'d','p-trd':'d','p-crypto':'d',
               'p-tech':'a','p-mon':'c','p-map':'a','p-gex':'a','p-flow':'c',
-              'p-calc':'b','p-nrg':'a','p-glob':'a','p-lab':'a','p-all':'a'}},
+              'p-calc':'b','p-nrg':'a','p-glob':'a','p-lab':'a','p-all':'a','p-fi':'a','p-wld':'a'}},
   '6': {cols:'1fr 1fr 1fr', rows:'1fr 1fr', areas:'"a b c" "d e f"', slots:['a','b','c','d','e','f'],
         def:['p-mkt','p-chart','p-des','p-news','p-eqs','p-my'],
         pref:{'p-mkt':'a','p-chart':'b','p-hp':'b','p-des':'c','p-news':'d','p-eqs':'e','p-imap':'e','p-ana':'e','p-my':'f','p-gc':'f','p-eco':'f','p-trd':'f','p-crypto':'a',
               'p-tech':'b','p-mon':'e','p-map':'b','p-gex':'b','p-flow':'e',
-              'p-calc':'c','p-nrg':'b','p-glob':'e','p-lab':'b','p-all':'b'}},
+              'p-calc':'c','p-nrg':'b','p-glob':'e','p-lab':'b','p-all':'b','p-fi':'b','p-wld':'e'}},
   't': {cols:'minmax(300px,40%) 1fr', rows:'55% 45%', areas:'"a b" "c d"', slots:['a','b','c','d'], def:['p-mkt','p-chart','p-crypto','p-news'],
         pref:{'p-mkt':'a','p-chart':'b','p-hp':'b','p-imap':'b','p-eqs':'b','p-ana':'b','p-des':'c','p-gc':'c','p-my':'c','p-crypto':'c','p-news':'d','p-eco':'d','p-trd':'d',
               'p-tech':'b','p-mon':'b','p-map':'b','p-gex':'b','p-flow':'b',
-              'p-calc':'c','p-nrg':'b','p-glob':'b','p-lab':'b','p-all':'b'}}
+              'p-calc':'c','p-nrg':'b','p-glob':'b','p-lab':'b','p-all':'b','p-fi':'b','p-wld':'b'}}
 };
 var RENDER = {};
 var FN_ALL = [
@@ -358,6 +358,9 @@ var FN_ALL = [
   ['TK', TX('m_tk'), 'p-lab', 'TK'], ['LAST', TX('m_last'), 'p-lab', 'LAST'], ['GRAB', TX('m_grab'), null, 'GRAB'],
   ['SCAN', TX('m_scan'), 'p-all', 'SCAN'], ['SCAN EU', TX('m_scan_eu'), 'p-all', 'SCAN EU'], ['SCAN ASIA', TX('m_scan_as'), 'p-all', 'SCAN ASIA'],
   ['SCAN CRYPTO', TX('m_scan_cr'), 'p-all', 'SCAN CRYPTO'],
+  ['FWCV', TX('m_fwcv'), 'p-fi', 'FWCV'], ['WBI', TX('m_wbi'), 'p-fi', 'WBI'], ['DDIS', TX('m_ddis'), 'p-fi', 'DDIS'], ['FRD', TX('m_frd'), 'p-fi', 'FRD'],
+  ['CCRV', TX('m_ccrv'), 'p-fi', 'CCRV'], ['CBQ', TX('m_cbq'), 'p-wld', 'CBQ'], ['OECD', TX('m_oecd'), 'p-wld', 'OECD'], ['HIVG', TX('m_hivg'), 'p-wld', 'HIVG'],
+  ['EMI', TX('m_emi'), 'p-wld', 'EMI'],
   ['HELP', TX('m_help'), null, 'HELP']
 ];
 var Layout = (function(){

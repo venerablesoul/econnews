@@ -5,6 +5,8 @@ import * as G from "./geo_fixtures.mjs";
 const page = (name) => JSON.parse(readFileSync(new URL("./fixtures/pages/" + name, import.meta.url), "utf8"));
 export const coAAPL = page("co/AAPL.json"), optAAPL = page("opt/AAPL.json"), optionsJson = page("options.json");
 export const macroJson = page("macro.json"), moexJson = page("moex.json");
+const world = (name) => JSON.parse(readFileSync(new URL("./fixtures/world/" + name, import.meta.url), "utf8"));
+export const worldPages = Object.fromEntries(["ccrv", "hivg", "oecd", "ddis", "wbi", "emi", "perf", "reserves"].map((n) => [n + ".json", world(n + ".json")]));
 
 export const PAGES = "https://pages.test/econnews/";
 export const TOKEN = "123:TEST";
@@ -55,7 +57,9 @@ export const ratesJson = {
     RU: { name: "Russia (OFZ)", name_ru: "Россия (ОФЗ)", flag: "🇷🇺", date: "2026-10-14", t: ["2Y", "10Y"], x: [2, 10], y: [14.0, 15.9], w: null },
   },
   cb: [{ c: "US", name: "Federal Reserve", name_ru: "ФРС США", flag: "🇺🇸", rate: 3.875, lo: 3.75, hi: 4.0 },
-    { c: "RU", name: "Bank of Russia", name_ru: "ЦБ РФ", flag: "🇷🇺", rate: 14, prev: 15, since: "2026-09-12" }],
+    { c: "RU", name: "Bank of Russia", name_ru: "ЦБ РФ", flag: "🇷🇺", rate: 14, prev: 15, since: "2026-09-12" },
+    { c: "XM", name: "ECB", name_ru: "ЕЦБ", name_zh: "欧洲央行", name_ar: "البنك المركزي الأوروبي", flag: "🇪🇺", rate: 2.5 }],
+  mm: [{ k: "SOFR", c: "US", v: 3.91 }, { k: "ESTR", c: "EA", v: 2.445 }, { k: "RUONIA", c: "RU", v: 13.8 }],
   wirp: { effr: 3.88, lo: 3.75, hi: 4.0, meetings: [{ date: "2026-10-28", after: 4.005, d_bp: 12.5, cum_bp: 12.5, hike: 50, hold: 50, cut: 0, hike50: 0 }] },
 };
 export const finAAPL = { s: "AAPL", annual: [{ end: "2025-09-27", rev: 416e9, ni: 112e9, eps: 7.46, fcf: 98e9, cash: 30e9, debt: 90e9, eq: 70e9 },
@@ -77,7 +81,7 @@ export function route(url, init) {
     const name = p.replace("/econnews/", "");
     const map = { "data.json": dataJson, "stocks.json": stocksJson, "rates.json": ratesJson, "fin/AAPL.json": finAAPL,
       "co/AAPL.json": coAAPL, "opt/AAPL.json": optAAPL, "options.json": optionsJson, "macro.json": macroJson, "moex.json": moexJson,
-      ...(flags.noIpoFile ? {} : { "ipo.json": ipoJson }) };
+      ...(flags.noIpoFile ? {} : { "ipo.json": ipoJson }), ...worldPages };
     if (map[name]) return map[name];
     return { __status: 404 };
   }

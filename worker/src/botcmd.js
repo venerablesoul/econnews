@@ -4,6 +4,7 @@ import { chartImage, getCompany, getHistory, getIpos, getQuotes, normRange, pars
 import {
   MAX_WATCH, addAlert, alertText, deleteAlert, getUser, parseAlert, portfolioView, saveUser, userAlerts,
 } from "./user.js";
+import { worldCommand } from "./world.js";
 
 export function terminalBtn(env, chat, cmd, text) {
   const base = pagesUrl(env);
@@ -731,7 +732,7 @@ export function newCommand(cmd, args, rest) {
     case "rates": case "gc": case "curve": case "curves": case "кривые": return (env, chat) => cmdRates(env, chat);
     case "cb": case "ставки": return (env, chat) => cmdCb(env, chat);
     case "wirp": case "fedwatch": return (env, chat) => cmdWirp(env, chat);
-    default: return null;
+    default: return worldCommand(cmd, args);
   }
 }
 

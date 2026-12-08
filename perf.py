@@ -43,6 +43,7 @@ FX = ("EURUSD=X GBPUSD=X AUDUSD=X NZDUSD=X JPY=X CHF=X CAD=X CNY=X HKD=X SGD=X K
       "PLN=X HUF=X TRY=X RUB=X KZT=X ZAR=X BRL=X MXN=X AED=X ILS=X").split()
 FUNDS = ("SPY QQQ DIA IWM VTI EFA VGK EWJ EEM FXI INDA EWZ XLK XLF XLE XLV XLY XLP XLI XLU XLB XLRE XLC SMH "
          "TLT IEF SHY LQD HYG TIP EMB GLD SLV USO UNG DBA VNQ IBIT").split()
+LINKERS = "TIP SCHP STIP VTIP LTPZ WIP INXG.L IBCI.AS XGIU.DE SGIL.L".split()
 _WEEKLY: dict = {}
 
 
@@ -61,6 +62,8 @@ def items():
         out.append({"s": s, "key": s, "y": s, "name": None, "name_ru": None})
     for s in FUNDS:
         out.append({"s": s, "key": s, "y": s.replace(".", "-"), "name": None, "name_ru": None})
+    for s in LINKERS:
+        out.append({"s": s, "key": s, "y": s, "name": None, "name_ru": None})
     return [x for x in out if not (x["s"] in seen or seen.add(x["s"]))]
 
 

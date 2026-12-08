@@ -1189,6 +1189,60 @@ await test("terminal service worker: every file is checked with the server, neve
   }
 });
 
+await test("bot: the nine new functions answer in four languages with a terminal button", async () => {
+  const cases = [["/fwcv", /5Y5Y <b>[\d.]+%<\/b>/, "FWCV"], ["/frd EURUSD", /EUR\/USD/, "FRD"], ["/ccrv", /WTI/, "CCRV"], ["/hivg", /VIX/, "HIVG"],
+    ["/oecd", /G20/, "OECD"], ["/ddis", /\$32\.\d+T/, "DDIS"], ["/wbi", /TIPS/, "WBI"], ["/cbq DE", /ECB|ЕЦБ|欧洲央行|المركزي الأوروبي/, "CBQ"], ["/emi", /NYSE/, "EMI"]];
+  for (const [c, re, code] of cases) {
+    const out = await msg(c);
+    noErrors(out);
+    assert.match(texts(out), re, c);
+    assert.ok(buttons(out).some((b) => (b.web_app || {}).url && decodeURIComponent(b.web_app.url).includes("cmd=" + code)), c + " has a terminal button");
+  }
+  for (const id of [RU, 557, 558]) {
+    const lang = { [RU]: "ru", 557: "zh", 558: "ar" }[id];
+    await msg("/lang " + lang, id);
+    for (const [c] of cases) {
+      const out = await msg(c, id);
+      noErrors(out);
+      assert.ok(!/undefined|NaN|\[object/.test(texts(out)), lang + " " + c + ": " + texts(out).slice(0, 300));
+    }
+  }
+  let out = await msg("/oecd", RU); assert.match(texts(out), /Германия/); assert.match(texts(out), /ОЭСР/);
+  out = await msg("/frd EUR RUB", RU); assert.match(texts(out), /RUONIA/); assert.match(texts(out), /€STR/);
+  out = await msg("/ccrv gold"); assert.match(texts(out), /Gold/); assert.match(texts(out), /Contango|Backwardation/);
+  out = await msg("/hivg aapl"); assert.match(texts(out), /VXAPL/); assert.doesNotMatch(texts(out), /<b>VIX<\/b>/);
+  out = await msg("/frd XYZ"); assert.match(texts(out), /Which pair/);
+  out = await msg("/cbq ZZ"); assert.match(texts(out), /Which country/);
+  out = await msg("/curv"); assert.match(texts(out), /Forward rates/);
+  out = await msg("/fxip USDRUB"); assert.match(texts(out), /USD\/RUB/);
+});
+
+await test("bot and terminal compute forward rates and FX forwards the same way", async () => {
+  const fs = await import("node:fs");
+  const W = await import("../worker/src/world.js");
+  const src = fs.readFileSync(new URL("../docs/terminal/world.js", import.meta.url), "utf8");
+  const part = src.slice(src.indexOf("var PAR = "), src.indexOf("var FW_STARTS"));
+  const fx = src.slice(src.indexOf("var FRD_CUR = "), src.indexOf("function pairFrom("));
+  const term = new Function(part + fx + "; return {termStructure, rateCurve, rateAt, fxForward};")();
+  const rates = JSON.parse(fs.readFileSync(new URL("./fixtures/world/rates.json", import.meta.url), "utf8"));
+  for (const [k, c] of Object.entries(rates.curves)) {
+    const a = W.termStructure(k, c), b = term.termStructure(k, c);
+    for (const [s, m] of [[0, 2], [0, 10], [1, 1], [2, 1], [5, 5], [10, 10], [0, 0.25], [0.5, 0.5]]) {
+      assert.equal(a.fwd(s, s + m), b.fwd(s, s + m), k + " " + s + "/" + m);
+    }
+  }
+  for (const cur of ["USD", "EUR", "GBP", "JPY", "RUB", "CNY", "CHF"]) {
+    const a = W.rateCurve(cur, rates), b = term.rateCurve(cur, rates);
+    for (const t of [0, 0.1, 0.5, 1, 2, 5, 40]) assert.equal(W.rateAt(a, t), term.rateAt(b, t), cur + " " + t);
+  }
+  assert.equal(W.fxForward(80, 4, 16, 0.5), term.fxForward(80, 4, 16, 0.5));
+  assert.equal(W.fxForward(80, 4, 16, 3), term.fxForward(80, 4, 16, 3));
+  assert.deepEqual(W.pairFrom(["usd", "rub"]), ["USD", "RUB"]);
+  assert.deepEqual(W.pairFrom(["GBP"]), ["GBP", "USD"]);
+  assert.deepEqual(W.pairFrom([]), ["EUR", "USD"]);
+  assert.equal(W.pairFrom(["EUREUR"]), null);
+});
+
 await test("the root address answers", async () => {
   const r = await api("/");
   assert.equal(r.json.ok, true);
