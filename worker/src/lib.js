@@ -11,7 +11,7 @@ export function json(obj, status = 200, headers = {}) {
 export function cors(res) {
   const h = new Headers(res.headers);
   h.set("Access-Control-Allow-Origin", "*");
-  h.set("Access-Control-Allow-Headers", "X-Tg-Init, X-Owner-Key, Content-Type");
+  h.set("Access-Control-Allow-Headers", "X-Tg-Init, X-Owner-Key, X-Owner-Token, Content-Type");
   h.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   h.set("Access-Control-Max-Age", "86400");
   return new Response(res.body, { status: res.status, headers: h });
@@ -33,6 +33,31 @@ export async function hmac(key, msg) {
 
 export const TG_INIT_TTL = 86400;
 export const LOGIN_MAX = 10;
+export const LOGIN_MAX_ALL = 30;
+export const PASS_MIN = 16;
+export const SESSION_TTL = 30 * 86400;
+
+export function ipKey(raw) {
+  let s = String(raw || "").trim().toLowerCase();
+  if (!s) return "unknown";
+  const v4 = /(?:^|:)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(s);
+  if (v4) return v4[1];
+  if (!s.includes(":")) return s;
+  const [head, tail] = s.split("::");
+  const a = head ? head.split(":") : [], b = tail ? tail.split(":") : [];
+  const groups = s.includes("::") ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
+  return groups.slice(0, 4).map((g) => (g.replace(/^0+/, "") || "0")).join(":") + "::/64";
+}
+
+export async function overLimit(binding, key) {
+  if (!binding || typeof binding.limit !== "function") return false;
+  try {
+    const r = await binding.limit({ key: String(key) });
+    return !!(r && r.success === false);
+  } catch {
+    return false;
+  }
+}
 
 let cmpKey = null;
 export async function safeEqual(a, b) {
@@ -78,6 +103,16 @@ export function isOwnerChat(env, id) {
 export const memo = {};
 
 export const PENDING_MAX = 20000;
+export const MEMO_MAX = 400;
+
+export function trimMemo(prefix = "", max = MEMO_MAX) {
+  const keys = Object.keys(memo).filter((k) => k.startsWith(prefix) && !memo[k].pending);
+  if (keys.length <= max) return 0;
+  keys.sort((a, b) => (memo[a].at || 0) - (memo[b].at || 0));
+  const drop = keys.slice(0, keys.length - Math.floor(max * 0.8));
+  for (const k of drop) delete memo[k];
+  return drop.length;
+}
 
 export async function cached(key, ttl, load, ctx) {
   const m = memo[key];
@@ -103,6 +138,7 @@ function reload(key, load, ctx) {
   const pending = Promise.resolve().then(load).then((value) => {
     const cur = memo[key];
     memo[key] = cur && cur.pending && cur.pending !== pending ? { ...cur, at: Date.now(), value } : { at: Date.now(), value };
+    trimMemo();
     return value;
   }, (e) => {
     const cur = memo[key];

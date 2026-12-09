@@ -57,13 +57,17 @@ const MOEX_COMMON = new Set(["SBER", "SBERP", "GAZP", "LKOH", "ROSN", "NVTK", "G
   "MGNT", "MTSS", "AFLT", "CHMF", "NLMK", "ALRS", "OZON", "IRAO", "MOEX", "PHOR", "RUAL", "SNGS", "SNGSP", "PIKK", "MAGN",
   "AFKS", "HYDR", "FEES", "RTKM", "TRNFP", "X5", "T", "SMLT", "POSI", "HEAD", "BSPB", "CBOM", "UPRO", "SVCB", "ASTR"]);
 const US_ONLY = new Set(["T"]);
+const MOEX_ID = /^[A-Z0-9][A-Z0-9-]{0,19}$/;
 
 export function parseSymbol(raw) {
   let s = String(raw || "").trim().toUpperCase().replace(/\s+/g, " ");
   if (!s) return null;
   s = s.replace(/\s+(US\s+)?(EQUITY|EQ)$/, "").replace(/\s+US$/, "").trim();
   let m = /^(?:MOEX|MCX)[:\s](.+)$/.exec(s);
-  if (m) return { kind: "moex", s: m[1].trim(), key: "MOEX:" + m[1].trim() };
+  if (m) {
+    const id = m[1].trim();
+    return MOEX_ID.test(id) ? { kind: "moex", s: id, key: "MOEX:" + id } : null;
+  }
   m = /^(?:BINANCE:)?([A-Z0-9]{2,12})(?:USDT|\/USDT|-USD)$/.exec(s);
   if (m && (COINS[m[1]] || /^BINANCE:|-USD$|\/USDT$/.test(s) || /USDT$/.test(s) && s.length > 6)) return { kind: "crypto", s: m[1], key: m[1] };
   if (COINS[s]) return { kind: "crypto", s, key: s };
@@ -148,7 +152,7 @@ async function siteMoex(env) {
 
 async function moexQuotes(syms) {
   const url = "/engines/stock/markets/shares/boards/TQBR/securities.json?iss.meta=off&iss.only=securities,marketdata" +
-    "&securities=" + syms.join(",") + "&securities.columns=SECID,SHORTNAME,PREVPRICE,LOTSIZE" +
+    "&securities=" + syms.map(encodeURIComponent).join(",") + "&securities.columns=SECID,SHORTNAME,PREVPRICE,LOTSIZE" +
     "&marketdata.columns=SECID,LAST,LASTTOPREVPRICE,HIGH,LOW,OPEN";
   const d = await cached("iss:" + syms.join(","), 20, () => issJSON(url));
   const names = {}, out = {};
@@ -357,7 +361,7 @@ async function moexHistory(s, range, isIndex) {
   const path = isIndex ? "/engines/stock/markets/index/securities/" : "/engines/stock/markets/shares/boards/TQBR/securities/";
   const out = { t: [], o: [], h: [], l: [], c: [], v: [], cur: isIndex ? "" : "RUB", name: s };
   for (let start = 0; start < 3000; start += 500) {
-    const d = await issJSON(path + s + "/candles.json?iss.meta=off&interval=" + interval + "&from=" + from + "&start=" + start, { ttl: 1800 });
+    const d = await issJSON(path + encodeURIComponent(s) + "/candles.json?iss.meta=off&interval=" + interval + "&from=" + from + "&start=" + start, { ttl: 1800 });
     const cols = d.candles.columns, rows = d.candles.data;
     for (const r of rows) {
       out.t.push(Math.floor(Date.parse(r[cols.indexOf("begin")].replace(" ", "T") + "+03:00") / 1000));
@@ -673,7 +677,7 @@ export async function relativeValue(env, sym) {
 
 async function moexCompany(s, lang = "en") {
   const l = lang === "ru" ? "ru" : "en";
-  const d = await cached("issdesc:" + l + ":" + s, 6 * 3600, () => issJSON("/securities/" + s + ".json?iss.meta=off&iss.only=description&lang=" + l));
+  const d = await cached("issdesc:" + l + ":" + s, 6 * 3600, () => issJSON("/securities/" + encodeURIComponent(s) + ".json?iss.meta=off&iss.only=description&lang=" + l));
   const desc = {};
   const cols = d.description.columns;
   for (const r of d.description.data) desc[r[cols.indexOf("name")]] = r[cols.indexOf("value")];

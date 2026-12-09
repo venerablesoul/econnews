@@ -17,16 +17,10 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
-      EODHD_API_KEY: ${{ secrets.EODHD_API_KEY }}
-      TERMINAL_PASSWORD: ${{ secrets.TERMINAL_PASSWORD }}
     steps:
       - name: Check that Cloudflare is set up
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             if [ "${{ github.event_name }}" = "push" ]; then
@@ -52,6 +46,10 @@ jobs:
 
       - name: Prepare Cloudflare (account, subscribers storage, workers.dev)
         if: env.SKIP != '1'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
           echo "PAGES_URL=${{ vars.PAGES_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}" >> "$GITHUB_ENV"
           python3 worker/deploy.py prepare
@@ -59,18 +57,44 @@ jobs:
       - name: Deploy server
         if: env.SKIP != '1'
         working-directory: worker
-        run: npx --yes wrangler@4.153.0 deploy --var "PAGES_URL:${PAGES_URL,,}" --var "GITHUB_REPO:${{ github.repository }}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          deploy() { npx --yes wrangler@4.153.0 deploy --var "PAGES_URL:${PAGES_URL,,}" --var "GITHUB_REPO:${{ github.repository }}"; }
+          if ! deploy; then
+            echo "::warning::the deploy failed — trying once more without the request limits (BOT_LIMIT, API_LIMIT, HEAVY_LIMIT)"
+            python3 deploy.py nolimits
+            deploy
+          fi
+
+      - name: Prepare server secrets
+        if: env.SKIP != '1'
+        working-directory: worker
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          EODHD_API_KEY: ${{ secrets.EODHD_API_KEY }}
+          TERMINAL_PASSWORD: ${{ secrets.TERMINAL_PASSWORD }}
+        run: python3 deploy.py secrets
 
       - name: Upload keys as server secrets
         if: env.SKIP != '1'
         working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          python3 deploy.py secrets
+          trap 'rm -f .secrets.json' EXIT
           npx --yes wrangler@4.153.0 secret bulk .secrets.json
-          rm -f .secrets.json
 
       - name: Connect Telegram and check everything
         if: env.SKIP != '1'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          HAS_FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY != '' }}
+          HAS_EODHD_API_KEY: ${{ secrets.EODHD_API_KEY != '' }}
+          HAS_TERMINAL_PASSWORD: ${{ secrets.TERMINAL_PASSWORD != '' }}
         run: python3 worker/deploy.py telegram
 
       - name: Save server address for the bot and terminal

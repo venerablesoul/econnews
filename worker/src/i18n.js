@@ -736,6 +736,7 @@ export async function getLang(env, id) {
   if (m && Date.now() - m.at < 600e3) return m.v;
   let v = DEFAULT_LANG;
   try { v = norm(env.SUBS ? await env.SUBS.get("l:" + id) : null); } catch (e) {  }
+  if (langMemo.size > 5000) langMemo.clear();
   langMemo.set(id, { at: Date.now(), v });
   return v;
 }
@@ -743,10 +744,11 @@ export async function getLang(env, id) {
 export async function setLang(env, id, lang) {
   id = String(id);
   lang = norm(lang);
-  await env.SUBS.put("l:" + id, lang);
+  if ((await env.SUBS.get("l:" + id)) !== lang) await env.SUBS.put("l:" + id, lang);
   langMemo.set(id, { at: Date.now(), v: lang });
   const sub = await env.SUBS.getWithMetadata("u:" + id);
-  if (sub && sub.value !== null) await env.SUBS.put("u:" + id, "1", { metadata: { ...(sub.metadata || {}), l: lang } });
+  const meta = (sub && sub.metadata) || {};
+  if (sub && sub.value !== null && (meta.l || DEFAULT_LANG) !== lang) await env.SUBS.put("u:" + id, "1", { metadata: { ...meta, l: lang } });
   return lang;
 }
 

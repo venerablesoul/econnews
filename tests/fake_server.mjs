@@ -1,5 +1,5 @@
 import http from "node:http";
-import { PAGES, TOKEN, OWNER, KV, installMocks, dataJson, stocksJson, ratesJson, coAAPL, optAAPL, optionsJson, macroJson, moexJson, geoRoute } from "./mocks.mjs";
+import { PAGES, TOKEN, OWNER, PW, KV, installMocks, dataJson, stocksJson, ratesJson, coAAPL, optAAPL, optionsJson, macroJson, moexJson, geoRoute } from "./mocks.mjs";
 import { wpeJson, ratesExtra, macroMap, auctionsJson } from "./geo_fixtures.mjs";
 import { readFileSync } from "node:fs";
 const gexFx = (n) => JSON.parse(readFileSync(new URL("./fixtures/pages/gex/" + n, import.meta.url), "utf8"));
@@ -11,7 +11,7 @@ const shipsJson = { updated: iso(now - 600e3), src: "aisstream.io", hours: 12,
 
 installMocks();
 const worker = (await import("../worker/src/index.js")).default;
-const env = { TELEGRAM_BOT_TOKEN: TOKEN, OWNER_ID: OWNER, FINNHUB_API_KEY: "FHKEY", TERMINAL_PASSWORD: "pw", PAGES_URL: PAGES, SUBS: new KV() };
+const env = { TELEGRAM_BOT_TOKEN: TOKEN, OWNER_ID: OWNER, FINNHUB_API_KEY: "FHKEY", TERMINAL_PASSWORD: PW, PAGES_URL: PAGES, SUBS: new KV() };
 const ctx = { waitUntil() {} };
 const FX = { "data.json": dataJson, "stocks.json": stocksJson, "rates.json": ratesJson, "co/AAPL.json": coAAPL, "opt/AAPL.json": optAAPL,
   "options.json": optionsJson, "macro.json": { ...macroJson, map: macroMap }, "moex.json": moexJson, "wpe.json": wpeJson, "auctions.json": auctionsJson,

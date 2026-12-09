@@ -1,4 +1,4 @@
-import { cached, getJSON, swr } from "./lib.js";
+import { cached, getJSON, swr, trimMemo } from "./lib.js";
 import { COINS, MKT, fh, getHistory, parseSymbol } from "./market.js";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
@@ -9,6 +9,7 @@ export const GEO_HOSTS = {
 };
 
 const GEO_MAX_BYTES = 12 * 1024 * 1024;
+const GEO_KEEP = 24;
 
 export async function geoProxy(raw) {
   let u;
@@ -35,6 +36,7 @@ export async function geoProxy(raw) {
     JSON.parse(t);
     return t;
   });
+  trimMemo("geo:", GEO_KEEP);
   return new Response(text, { status: 200, headers: { "content-type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=" + Math.min(ttl, 600) } });
 }
 

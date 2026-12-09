@@ -12,6 +12,7 @@ import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+OWNER_PW = "owner-pass-1234567"
 ROOT = os.path.dirname(HERE)
 DOCS = os.path.join(ROOT, "docs")
 SHOTS = os.environ.get("E2E_SHOTS", "")
@@ -408,9 +409,11 @@ def run():
         cmd(page, "ALRT")
         check("ALRT without sign-in: a short status, no description", page.inner_text("#my-body").strip().endswith("Not signed in."), page.inner_text("#my-body")[-200:])
         cmd(page, "SET")
-        page.fill("#k-pass", "pw")
+        page.fill("#k-pass", OWNER_PW)
         page.click("#k-login")
         page.wait_for_function("document.querySelector('#k-msg').textContent.includes('Done')", timeout=8000)
+        kept = page.evaluate("[localStorage.getItem('owner_pass'), localStorage.getItem('owner_token')]")
+        check("SET: the browser keeps a signed session, never the password", kept[0] is None and bool(kept[1]) and OWNER_PW not in kept[1], kept)
         page.keyboard.press("Escape")
         cmd(page, "ALRT AAPL > 400")
         page.wait_for_selector("#my-body form input.t")
@@ -431,7 +434,7 @@ def run():
         page.wait_for_function("document.querySelectorAll('#my-body tbody tr').length >= 2", timeout=8000)
         me = {}
         for _ in range(20):
-            me = json.loads(urllib.request.urlopen(urllib.request.Request(f"{api}/api/me", headers={"X-Owner-Key": "pw"})).read())
+            me = json.loads(urllib.request.urlopen(urllib.request.Request(f"{api}/api/me", headers={"X-Owner-Key": OWNER_PW})).read())
             if me.get("w") and me.get("p"):
                 break
             page.wait_for_timeout(250)
@@ -479,6 +482,33 @@ def run():
         page2.wait_for_selector("#des-body table")
         check("link ?cmd=MSFT FA from the bot", "Revenue/share" in page2.inner_text("#des-body") and page2.locator("#des-body .note").count() == 0, page2.inner_text("#des-body")[:300])
         page2.close()
+
+        page3 = ctx.new_page()
+        watch(page3)
+        page3.goto(base + "?cmd=" + urllib.request.quote("W TSLA"))
+        page3.wait_for_selector("#my-body form input.t")
+        page3.wait_for_timeout(1200)
+        me = json.loads(urllib.request.urlopen(urllib.request.Request(f"{api}/api/me", headers={"X-Owner-Key": OWNER_PW})).read())
+        check("link ?cmd=W TSLA only fills the field, the list is not changed", page3.input_value("#my-body form input.t") == "TSLA" and "TSLA" not in me.get("w", []),
+              [page3.input_value("#my-body form input.t"), me.get("w")])
+        page3.close()
+
+        octx = browser.new_context(viewport={"width": 1440, "height": 900})
+        setup(octx)
+        o = octx.new_page()
+        watch(o)
+        o.goto(base)
+        o.wait_for_selector("#mkt table")
+        o.evaluate("pw => { localStorage.setItem('owner_pass', pw); localStorage.removeItem('owner_token') }", OWNER_PW)
+        o.reload()
+        o.wait_for_function("!!localStorage.getItem('owner_token')", timeout=10000)
+        kept = o.evaluate("[localStorage.getItem('owner_pass'), localStorage.getItem('owner_token')]")
+        check("an old saved password is swapped for a session and removed", kept[0] is None and bool(kept[1]), kept)
+        o.evaluate("() => { localStorage.setItem('owner_pass', 'wrong-password-123'); localStorage.removeItem('owner_token') }")
+        o.reload()
+        o.wait_for_function("localStorage.getItem('owner_pass') === null", timeout=10000)
+        check("a wrong saved password is dropped", o.evaluate("localStorage.getItem('owner_token')") is None)
+        octx.close()
 
         overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
         check("desktop: no horizontal scroll", overflow <= 0, overflow)

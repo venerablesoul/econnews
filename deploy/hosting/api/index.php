@@ -6,7 +6,7 @@ const TIMEOUT = 25;
 function out($status, $type, $body, $extra = []) {
     http_response_code($status);
     header('Access-Control-Allow-Origin: *');
-    header('Access-Control-Allow-Headers: X-Tg-Init, X-Owner-Key, Content-Type');
+    header('Access-Control-Allow-Headers: X-Tg-Init, X-Owner-Key, X-Owner-Token, Content-Type');
     header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
     header('Access-Control-Max-Age: 86400');
     header('X-Relay: econnews');
@@ -23,12 +23,12 @@ if ($method !== 'GET' && $method !== 'POST') out(405, 'application/json', '{"ok"
 $uri = $_SERVER['REQUEST_URI'] ?? '/';
 $uri = preg_replace('#^/api/index\.php#', '/api', $uri);
 $path = explode('?', $uri, 2)[0];
-if (!preg_match('#^/api/[A-Za-z0-9_\-/.,%&:]*$#', $path) || strpos($path, '..') !== false) {
+if (!preg_match('#^/api/[A-Za-z0-9_\-/.,%&:]*$#', $path) || strpos($path, '..') !== false || preg_match('#%(2e|2f|5c)#i', $path)) {
     out(404, 'application/json', '{"ok":false,"error":"not found"}');
 }
 
 $headers = ['Accept: application/json', 'User-Agent: econnews-relay/1'];
-foreach (['HTTP_X_TG_INIT' => 'X-Tg-Init', 'HTTP_X_OWNER_KEY' => 'X-Owner-Key', 'CONTENT_TYPE' => 'Content-Type'] as $k => $name) {
+foreach (['HTTP_X_TG_INIT' => 'X-Tg-Init', 'HTTP_X_OWNER_KEY' => 'X-Owner-Key', 'HTTP_X_OWNER_TOKEN' => 'X-Owner-Token', 'CONTENT_TYPE' => 'Content-Type'] as $k => $name) {
     if (!empty($_SERVER[$k])) $headers[] = $name . ': ' . str_replace(["\r", "\n"], '', $_SERVER[$k]);
 }
 $body = $method === 'POST' ? file_get_contents('php://input', false, null, 0, 200000) : null;
