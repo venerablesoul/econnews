@@ -736,8 +736,19 @@ export function newCommand(cmd, args, rest) {
   }
 }
 
+export function splitCallback(data) {
+  const s = String(data || ""), i = s.indexOf(":");
+  const k = i < 0 ? s : s.slice(0, i);
+  let a = i < 0 ? "" : s.slice(i + 1), b;
+  if (k === "chart") {
+    const m = /^(.*):(1d|5d|1m|3m|6m|ytd|1y|2y|5y)$/i.exec(a);
+    if (m) { a = m[1]; b = m[2]; }
+  }
+  return [k, a || undefined, b];
+}
+
 export async function newCallback(data, chat, env) {
-  const [k, a, b] = data.split(":");
+  const [k, a, b] = splitCallback(data);
   switch (k) {
     case "fa": return cmdFa(env, chat, [a]);
     case "ern": return cmdErn(env, chat, [a]);

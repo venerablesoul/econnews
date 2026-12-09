@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 
-import { PAGES, TOKEN, OWNER, sent, flags, dataJson, stocksJson, KV, installMocks, iso, calls } from "./mocks.mjs";
+import { PAGES, TOKEN, OWNER, PW, sent, flags, dataJson, stocksJson, KV, installMocks, iso, calls } from "./mocks.mjs";
 installMocks();
-const env = { TELEGRAM_BOT_TOKEN: TOKEN, OWNER_ID: OWNER, FINNHUB_API_KEY: "FHKEY", TERMINAL_PASSWORD: "pw", PAGES_URL: PAGES, SUBS: new KV() };
+const env = { TELEGRAM_BOT_TOKEN: TOKEN, OWNER_ID: OWNER, FINNHUB_API_KEY: "FHKEY", TERMINAL_PASSWORD: PW, PAGES_URL: PAGES, SUBS: new KV() };
 const ctx = { waits: [], waitUntil(p) { this.waits.push(p); } };
 
 const worker = (await import("../worker/src/index.js")).default;
@@ -644,10 +644,12 @@ await test("bot: alerts and cron, each person in their language, few KV writes",
   let fired = sent.slice(start).map((m) => m.text).join("\n");
   assert.match(fired, /AAPL<\/b> rose above 300/);
   assert.match(fired, /Brent<\/b> is up <b>\+6\.20%/);
-  let a = JSON.parse(await env.SUBS.get("alerts"));
+  assert.equal(await env.SUBS.get("alerts"), null, "no shared key for everyone's alerts");
+  let a = JSON.parse(await env.SUBS.get("a:779"));
   assert.ok(!a.list.some((x) => x.s === "AAPL" && x.v === 300), "a fired alert is removed");
   assert.ok(a.list.some((x) => x.s === "BTC"), "the others stay");
-  assert.ok(a.news_ts);
+  assert.ok(await env.SUBS.get("anews"));
+  assert.equal(JSON.parse(await env.SUBS.get("a:" + RU)).list.length, 1, "each person has a key of their own");
   const puts = env.SUBS.puts;
   const ev1 = { waits: [], waitUntil(p) { this.waits.push(p); } };
   await worker.scheduled({}, env, ev1);
@@ -669,7 +671,7 @@ await test("bot: alerts and cron, each person in their language, few KV writes",
   assert.match(ru, /Новость по слову «ФРС»/);
   assert.match(ru, /ФРС неожиданно снизила ставку/);
   assert.ok(!/Brent/.test(en), "the oil move is not sent twice in a day");
-  a = JSON.parse(await env.SUBS.get("alerts"));
+  a = JSON.parse(await env.SUBS.get("a:779"));
   const id = a.list.find((x) => x.s === "BTC").id;
   out = await cb("adel:" + id, 779);
   assert.match(texts(out), /deleted/);
@@ -735,7 +737,7 @@ await test("/api/me: owner sign-in, watchlist, portfolio, alerts, errors in the 
   assert.equal(r.json.error, "Not signed in.");
   r = await api("/api/me?lang=ru");
   assert.equal(r.json.error, "Вход не выполнен.");
-  const H = { "X-Owner-Key": "pw", "Content-Type": "application/json" };
+  const H = { "X-Owner-Key": PW, "Content-Type": "application/json" };
   r = await api("/api/me", H);
   assert.equal(r.json.ok, true);
   assert.equal(r.json.id, OWNER);
@@ -785,7 +787,7 @@ await test("/api/me: an old password kept by a terminal tab does not lock the ow
     assert.equal((await api("/api/me", { "X-Owner-Key": "old-password", "CF-Connecting-IP": "192.0.2.5" })).json.ok, false);
   }
   assert.equal(await env.SUBS.get("lock:192.0.2.5"), null, "the same wrong password again is not a new guess");
-  assert.equal((await api("/api/me", { "X-Owner-Key": "pw", "CF-Connecting-IP": "192.0.2.5" })).json.id, OWNER,
+  assert.equal((await api("/api/me", { "X-Owner-Key": PW, "CF-Connecting-IP": "192.0.2.5" })).json.id, OWNER,
     "the new password works from the same address");
 });
 
@@ -794,11 +796,11 @@ await test("/api/me: the owner password is locked after too many wrong guesses f
   const puts = env.SUBS.puts;
   for (let i = 0; i < LOGIN_MAX - 1; i++) assert.equal((await from("203.0.113.7", "guess" + i)).json.ok, false);
   assert.equal(env.SUBS.puts, puts, "wrong guesses below the limit cost no KV writes");
-  assert.equal((await from("203.0.113.7", "pw")).json.ok, true, "the right password still works below the limit");
+  assert.equal((await from("203.0.113.7", PW)).json.ok, true, "the right password still works below the limit");
   for (let i = 0; i < LOGIN_MAX; i++) await from("203.0.113.7", "guess" + i);
   assert.ok(await env.SUBS.get("lock:203.0.113.7"), "the lock is stored for every copy of the server");
-  assert.equal((await from("203.0.113.7", "pw")).json.ok, false, "locked: even the right password is refused");
-  assert.equal((await from("198.51.100.1", "pw")).json.id, OWNER, "other addresses are not affected");
+  assert.equal((await from("203.0.113.7", PW)).json.ok, false, "locked: even the right password is refused");
+  assert.equal((await from("198.51.100.1", PW)).json.id, OWNER, "other addresses are not affected");
   assert.equal((await api("/api/me", { "X-Tg-Init": signedInit(Number(OWNER), 60), "CF-Connecting-IP": "203.0.113.7" })).json.id, OWNER,
     "the Telegram sign-in still works from the locked address");
 });
@@ -1246,6 +1248,214 @@ await test("bot and terminal compute forward rates and FX forwards the same way"
 await test("the root address answers", async () => {
   const r = await api("/");
   assert.equal(r.json.ok, true);
+});
+
+// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+const freshEnv = (extra = {}) => ({ ...env, SUBS: new KV(), ...extra });
+const call = async (e, path, headers = {}, method = "GET", body) => {
+  const r = await worker.fetch(new Request("https://w.test" + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), e, ctx);
+  return { status: r.status, json: await r.json(), headers: r.headers };
+};
+
+await test("addresses: IPv6 counts by its /64 block, IPv4 as is", async () => {
+  const { ipKey } = await import("../worker/src/lib.js");
+  assert.equal(ipKey("203.0.113.7"), "203.0.113.7");
+  assert.equal(ipKey("::ffff:203.0.113.7"), "203.0.113.7");
+  assert.equal(ipKey("2001:db8:1:2::1"), "2001:db8:1:2::/64");
+  assert.equal(ipKey("2001:0db8:0001:0002:aaaa:bbbb:cccc:dddd"), "2001:db8:1:2::/64");
+  assert.equal(ipKey("2001:db8::5"), "2001:db8:0:0::/64");
+  assert.equal(ipKey(""), "unknown");
+});
+
+await test("owner sign-in: changing addresses inside one IPv6 block does not get around the lock", async () => {
+  const e = freshEnv();
+  for (let i = 0; i < LOGIN_MAX; i++) {
+    await call(e, "/api/me", { "X-Owner-Key": "guess" + i, "CF-Connecting-IP": "2001:db8:7:7::" + (i + 1).toString(16) });
+  }
+  assert.ok(await e.SUBS.get("lock:2001:db8:7:7::/64"), "the whole /64 is locked");
+  assert.equal((await call(e, "/api/me", { "X-Owner-Key": PW, "CF-Connecting-IP": "2001:db8:7:7::ff" })).json.ok, false);
+});
+
+await test("owner sign-in: many wrong guesses from many addresses lock the password for everyone", async () => {
+  const { LOGIN_MAX_ALL } = await import("../worker/src/lib.js");
+  const fresh = await import("../worker/src/index.js?all-lock");
+  const e = freshEnv();
+  const go = (path, headers, method) => fresh.default.fetch(new Request("https://w.test" + path, { method, headers }), e, ctx).then((r) => r.json());
+  const s = await go("/api/login", { "X-Owner-Key": PW, "CF-Connecting-IP": "192.0.2.200" }, "POST");
+  assert.ok(s.ok && s.token, "a session before the attack");
+  for (let i = 0; i < LOGIN_MAX_ALL; i++) await go("/api/me", { "X-Owner-Key": "g" + i, "CF-Connecting-IP": "198.18." + (i >> 8) + "." + (i & 255) });
+  assert.ok(await e.SUBS.get("lock:all"), "the password is locked for every address");
+  assert.equal((await go("/api/me", { "X-Owner-Key": PW, "CF-Connecting-IP": "192.0.2.201" })).ok, false, "even the right password is refused");
+  assert.equal((await go("/api/me", { "X-Owner-Token": s.token })).id, OWNER, "a session made before still works");
+  assert.equal((await go("/api/me", { "X-Tg-Init": signedInit(Number(OWNER), 60) })).id, OWNER, "the Telegram sign-in still works");
+});
+
+await test("owner sign-in: the password gives a signed session, and the session is not the password", async () => {
+  const e = freshEnv();
+  let r = await call(e, "/api/login", { "X-Owner-Key": "wrong" }, "POST");
+  assert.equal(r.json.ok, false);
+  assert.equal(r.json.token, undefined);
+  r = await call(e, "/api/login", { "X-Owner-Key": PW }, "POST");
+  assert.equal(r.json.ok, true);
+  assert.equal(r.headers.get("Cache-Control"), "no-store");
+  const tok = r.json.token;
+  assert.match(tok, /^\d{10}\.[0-9a-f]{64}$/);
+  assert.ok(!tok.includes(PW));
+  assert.ok(r.json.exp * 1000 > Date.now() + 29 * 86400e3);
+  r = await call(e, "/api/quotes?only=stocks", { "X-Owner-Token": tok });
+  assert.equal(r.json.tier, "owner");
+  assert.equal((await call(e, "/api/me", { "X-Owner-Token": tok })).json.id, OWNER);
+  const bad = tok.slice(0, -1) + (tok.endsWith("0") ? "1" : "0");
+  assert.equal((await call(e, "/api/me", { "X-Owner-Token": bad })).json.ok, false, "a changed signature is refused");
+  const longer = String(Number(tok.split(".")[0]) + 3600) + "." + tok.split(".")[1];
+  assert.equal((await call(e, "/api/me", { "X-Owner-Token": longer })).json.ok, false, "the date cannot be moved");
+  assert.equal((await call({ ...e, TERMINAL_PASSWORD: PW + "-new" }, "/api/me", { "X-Owner-Token": tok })).json.ok, false,
+    "a new password ends the old sessions");
+  const { ownerSession } = await import("../worker/src/index.js");
+  const old = await ownerSession(e, Date.now() - 31 * 86400e3);
+  assert.equal((await call(e, "/api/me", { "X-Owner-Token": old.token })).json.ok, false, "an expired session is refused");
+  const pre = await worker.fetch(new Request("https://w.test/api/me", { method: "OPTIONS" }), e, ctx);
+  assert.match(pre.headers.get("Access-Control-Allow-Headers"), /X-Owner-Token/);
+});
+
+await test("owner sign-in: a short password turns the browser sign-in off", async () => {
+  const e = freshEnv({ TERMINAL_PASSWORD: "short-pass" });
+  assert.equal((await call(e, "/api/login", { "X-Owner-Key": "short-pass" }, "POST")).json.ok, false);
+  assert.equal((await call(e, "/api/me", { "X-Owner-Key": "short-pass" })).json.ok, false);
+  assert.equal((await call(e, "/api/me", { "X-Tg-Init": signedInit(Number(OWNER), 60) })).json.id, OWNER, "Telegram still works");
+});
+
+function limiter(max) {
+  const n = new Map();
+  return { keys: n, async limit({ key }) { n.set(key, (n.get(key) || 0) + 1); return { success: n.get(key) <= max }; } };
+}
+
+await test("limits: a flood of messages from one person is dropped, the owner is not limited", async () => {
+  const e = freshEnv({ BOT_LIMIT: limiter(5) });
+  const start = sent.length;
+  for (let i = 0; i < 12; i++) await handleUpdate({ message: { chat: { id: 8801, type: "private" }, from: { id: 8801 }, text: "/lang en" } }, e);
+  assert.equal(sent.slice(start).filter((m) => String(m.chat_id) === "8801").length, 5, "answers stop at the limit");
+  assert.ok(e.SUBS.puts <= 2, "and so do the writes");
+  const s2 = sent.length;
+  for (let i = 0; i < 12; i++) await handleUpdate({ message: { chat: { id: Number(OWNER), type: "private" }, from: { id: Number(OWNER) }, text: "/menu" } }, e);
+  assert.equal(sent.slice(s2).length, 12);
+  const s3 = sent.length;
+  for (let i = 0; i < 8; i++) await handleUpdate({ callback_query: { id: "x" + i, data: "watch", from: { id: 8802 }, message: { chat: { id: 8802, type: "private" } } } }, e);
+  const msgs = sent.slice(s3);
+  assert.equal(msgs.filter((m) => m.method === "answerCallbackQuery").length, 8, "every button press is still acknowledged");
+  assert.equal(msgs.filter((m) => m.method !== "answerCallbackQuery").length, 5);
+});
+
+await test("limits: the web API answers 429 past the limit, heavier calls have a lower one", async () => {
+  const e = freshEnv({ API_LIMIT: limiter(4), HEAVY_LIMIT: limiter(2) });
+  const ip = { "CF-Connecting-IP": "192.0.2.77" };
+  let codes = [];
+  for (let i = 0; i < 3; i++) codes.push((await call(e, "/api/company?s=AAPL&parts=des", ip)).status);
+  assert.deepEqual(codes, [200, 200, 429]);
+  const r = await call(e, "/api/company?s=AAPL&parts=des", ip);
+  assert.equal(r.headers.get("Retry-After"), "60");
+  assert.equal(r.headers.get("Access-Control-Allow-Origin"), "*");
+  codes = [];
+  for (let i = 0; i < 2; i++) codes.push((await call(e, "/api/live", ip)).status);
+  assert.deepEqual(codes, [429, 429], "the general limit counts every call");
+  assert.equal((await call(e, "/api/ping", ip)).status, 200, "the health check is never limited");
+  assert.equal((await call(e, "/api/live", { "CF-Connecting-IP": "192.0.2.78" })).status, 200, "other addresses are fine");
+});
+
+await test("KV: repeating the same setting writes nothing", async () => {
+  const e = freshEnv();
+  await handleUpdate({ message: { chat: { id: 8901, type: "private" }, from: { id: 8901 }, text: "/start" } }, e);
+  await handleUpdate({ message: { chat: { id: 8901, type: "private" }, from: { id: 8901 }, text: "/lang ru" } }, e);
+  await handleUpdate({ message: { chat: { id: 8901, type: "private" }, from: { id: 8901 }, text: "/watch AAPL" } }, e);
+  let puts = e.SUBS.puts, dels = e.SUBS.dels || 0;
+  await handleUpdate({ message: { chat: { id: 8901, type: "private" }, from: { id: 8901 }, text: "/lang ru" } }, e);
+  await handleUpdate({ message: { chat: { id: 8901, type: "private" }, from: { id: 8901 }, text: "/watch AAPL" } }, e);
+  await handleUpdate({ message: { chat: { id: 8901, type: "private" }, from: { id: 8901 }, text: "/start" } }, e);
+  assert.equal(e.SUBS.puts, puts, "same language, same list, already subscribed: no writes");
+  await handleUpdate({ message: { chat: { id: 8901, type: "private" }, from: { id: 8901 }, text: "/stop" } }, e);
+  dels = e.SUBS.dels || 0;
+  await handleUpdate({ message: { chat: { id: 8901, type: "private" }, from: { id: 8901 }, text: "/stop" } }, e);
+  assert.equal(e.SUBS.dels || 0, dels, "already unsubscribed: no delete");
+  puts = e.SUBS.puts;
+  await handleUpdate({ message: { chat: { id: Number(OWNER), type: "private" }, from: { id: Number(OWNER) }, text: "/start" } }, e);
+  puts = e.SUBS.puts;
+  await handleUpdate({ message: { chat: { id: Number(OWNER), type: "private" }, from: { id: Number(OWNER) }, text: "/start" } }, e);
+  assert.equal(e.SUBS.puts, puts, "the owner's second /start writes nothing");
+});
+
+await test("alerts: each person has their own key; many people cannot fill it for everyone", async () => {
+  const U = await import("../worker/src/user.js");
+  const e = freshEnv();
+  for (let u = 0; u < 25; u++) for (let k = 0; k < U.MAX_ALERTS_USER; k++) await U.addAlert(e, String(9000 + u), { k: "news", kw: "w" + k });
+  const mine = await U.addAlert(e, OWNER, { k: "news", kw: "fed" });
+  assert.equal(mine.id, 1);
+  await U.addAlert(e, "9999", { k: "news", kw: "oil" });
+  await assert.rejects(U.addAlert(e, "9000", { k: "news", kw: "one more" }), /no more than 20 alerts per person/);
+  assert.equal(JSON.parse(await e.SUBS.get("aidx")).length, 27);
+  assert.equal(await U.deleteAlert(e, "9001", mine.id), true, "ids are per person");
+  assert.equal((await U.userAlerts(e, OWNER)).length, 1, "another person's delete never touches mine");
+});
+
+await test("alerts: people adding at the same moment do not wipe each other out", async () => {
+  const U = await import("../worker/src/user.js");
+  const slow = new KV();
+  const get = slow.get.bind(slow), put = slow.put.bind(slow);
+  slow.get = async (k) => { await new Promise((r) => setTimeout(r, 3)); return get(k); };
+  slow.put = async (k, v, o) => { await new Promise((r) => setTimeout(r, 3)); return put(k, v, o); };
+  const e = freshEnv({ SUBS: slow });
+  await Promise.all(Array.from({ length: 10 }, (_, i) => U.addAlert(e, String(7000 + i), { k: "news", kw: "kw" + i })));
+  for (let i = 0; i < 10; i++) assert.equal((await U.userAlerts(e, String(7000 + i))).length, 1, "person " + i);
+  const now = new Date(Date.UTC(2026, 11, 9, 10, 0, 30));
+  await U.checkAlerts(e, now);
+  assert.equal(JSON.parse(await e.SUBS.get("aidx")).length, 10, "the hourly check rebuilds the list of people");
+});
+
+await test("alerts: the old shared key moves to per-person keys once", async () => {
+  const U = await import("../worker/src/user.js");
+  const e = freshEnv();
+  await e.SUBS.put("alerts", JSON.stringify({ nid: 9, news_ts: "2026-12-01T00:00:00.000Z", list: [
+    { id: 3, c: "501", k: "px", s: "AAPL", op: ">", v: 1e9, t: iso(Date.now()) },
+    { id: 7, c: "502", k: "news", kw: "ecb", t: iso(Date.now()) },
+    { id: 8, c: "501", k: "news", kw: "fed", t: iso(Date.now()) }] }));
+  assert.equal((await U.userAlerts(e, "501")).length, 2);
+  assert.equal(await e.SUBS.get("alerts"), null);
+  assert.deepEqual(JSON.parse(await e.SUBS.get("aidx")).sort(), ["501", "502"]);
+  assert.equal(await e.SUBS.get("anews"), "2026-12-01T00:00:00.000Z");
+  const next = await U.addAlert(e, "501", { k: "news", kw: "cpi" });
+  assert.equal(next.id, 9, "new ids continue after the old ones");
+  assert.equal(await U.deleteAlert(e, "502", 7), true);
+});
+
+await test("MOEX: only real ticker shapes reach the exchange", async () => {
+  assert.equal(parseSymbol("MOEX:../../../securities/X.json?iss.only=a"), null);
+  assert.equal(parseSymbol("MOEX:SBER#x"), null);
+  assert.equal(parseSymbol("MOEX:SBER").key, "MOEX:SBER");
+  assert.equal(parseSymbol("MOEX SU26238RMFS4").key, "MOEX:SU26238RMFS4");
+  assert.equal(parseSymbol("MCX:TRNFP").key, "MOEX:TRNFP");
+});
+
+await test("buttons: a Moscow Exchange ticker keeps its MOEX: prefix", async () => {
+  const { splitCallback } = await import("../worker/src/botcmd.js");
+  assert.deepEqual(splitCallback("chart:MOEX:SBER:1y"), ["chart", "MOEX:SBER", "1y"]);
+  assert.deepEqual(splitCallback("chart:AAPL:5y"), ["chart", "AAPL", "5y"]);
+  assert.deepEqual(splitCallback("w+:MOEX:GAZP"), ["w+", "MOEX:GAZP", undefined]);
+  assert.deepEqual(splitCallback("watch"), ["watch", undefined, undefined]);
+  assert.deepEqual(splitCallback("adel:12"), ["adel", "12", undefined]);
+  await cb("w+:MOEX:GAZP", 8701);
+  assert.deepEqual(JSON.parse(await env.SUBS.get("p:8701")).w, ["MOEX:GAZP"]);
+  const before = calls.length;
+  await cb("chart:MOEX:SBER:1y", 8701);
+  const iss = calls.slice(before).filter((u) => u.includes("moex.com"));
+  assert.ok(iss.length && iss.every((u) => !/securities\/MOEX\//.test(u)), iss.join("\n"));
+  assert.ok(iss.some((u) => /securities\/SBER\/candles/.test(u)), iss.join("\n"));
+});
+
+await test("memory: the in-memory cache has a ceiling", async () => {
+  const { MEMO_MAX } = await import("../worker/src/lib.js");
+  for (let i = 0; i < MEMO_MAX + 50; i++) await cached("t:" + i, 600, async () => i);
+  assert.ok(Object.keys(memo).length <= MEMO_MAX, String(Object.keys(memo).length));
+  assert.equal(await cached("t:" + (MEMO_MAX + 49), 600, async () => -1), MEMO_MAX + 49, "the newest stay");
 });
 
 if (process.exitCode) console.log(`\nWORKER TESTS FAILED (passed ${passed})`);

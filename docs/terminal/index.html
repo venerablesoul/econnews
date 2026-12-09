@@ -1063,6 +1063,25 @@ function wjson(path, o){
 var API_LIST = [], pickP = null, pickAt = 0;
 var API = '', apiTier = '', apiPaid = false, apiErr = false, apiTimer = null, apiRefresh = 30, apiFails = 0, apiOkAt = 0, apiWaits = 0;
 function ownerPass(){ return (store('owner_pass') || '').trim() }
+function ownerToken(){
+  var t = (store('owner_token') || '').trim(), exp = Number(t.split('.')[0]);
+  if (t && !(exp * 1000 > Date.now())) { store('owner_token', null); return '' }
+  return t;
+}
+function ownerLogin(p){
+  return wjson('/api/login', {method: 'POST', headers: {'X-Owner-Key': p}, timeout: 15000}).then(function(d){
+    if (d && d.ok && d.token) { store('owner_token', d.token); store('owner_pass', null); return true }
+    return false;
+  });
+}
+var passMove = null;
+function movePass(){
+  if (passMove) return passMove;
+  var p = ownerPass();
+  if (!p || ownerToken() || !API) return Promise.resolve();
+  passMove = ownerLogin(p).then(function(ok){ if (!ok) store('owner_pass', null) }, function(){}).then(function(){ passMove = null });
+  return passMove;
+}
 var TG_HASH = (function(){
   try {
     var h = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');
@@ -1113,14 +1132,15 @@ function pickApi(force){
   });
   return pickP;
 }
-function authHeaders(pass){
-  var h = {}, init = tgInit(), p = pass != null ? pass : ownerPass();
+function authHeaders(){
+  var h = {}, init = tgInit(), tok = ownerToken(), p = tok ? '' : ownerPass();
   if (init) h['X-Tg-Init'] = init;
-  if (p) h['X-Owner-Key'] = p;
+  if (tok) h['X-Owner-Token'] = tok;
+  else if (p) h['X-Owner-Key'] = p;
   return h;
 }
-function apiFetch(pass){
-  return wjson('/api/quotes', {headers: authHeaders(pass), timeout: 6000, hedge: apiOkAt ? 2500 : 2000});
+function apiFetch(){
+  return wjson('/api/quotes', {headers: authHeaders(), timeout: 6000, hedge: apiOkAt ? 2500 : 2000});
 }
 function applyQuotes(d){
   var n = 0, fresh = false;
@@ -1654,17 +1674,20 @@ $('k-login').onclick = function(){
   if (!p) { m.style.color = 'var(--muted)'; m.textContent = TX('enter_pass'); return }
   if (!API) { m.style.color = 'var(--down)'; m.textContent = TX('srv_not_set'); return }
   m.style.color = 'var(--muted)'; m.textContent = TX('checking');
-  apiFetch(p).then(function(d){
+  ownerLogin(p).then(function(ok){
+    if (!ok) { var e = new Error('wrong'); e.wrong = true; throw e }
+    return apiFetch();
+  }).then(function(d){
     if (d.tier !== 'owner') { m.style.color = 'var(--down)'; m.textContent = TX('wrong_pass'); return }
-    store('owner_pass', p); $('k-pass').value = ''; apiTier = 'owner'; apiPaid = !!d.paid; apiErr = false; apiRefresh = d.refresh || apiRefresh;
+    $('k-pass').value = ''; apiTier = 'owner'; apiPaid = !!d.paid; apiErr = false; apiRefresh = d.refresh || apiRefresh;
     apiGen++; apiFails = 0; apiOkAt = Date.now();
     applyQuotes(d); updStatus(); $('k-tier').textContent = tierText();
     m.style.color = 'var(--up)'; m.textContent = TX('signed_in');
     apiLoop();
-  }).catch(function(e){ m.style.color = 'var(--down)'; m.textContent = TX('no_answer') + e.message });
+  }).catch(function(e){ m.style.color = 'var(--down)'; m.textContent = e && e.wrong ? TX('wrong_pass') : TX('no_answer') + e.message });
 };
 $('k-logout').onclick = function(){
-  store('owner_pass', null); $('k-msg').style.color = 'var(--muted)';
+  store('owner_pass', null); store('owner_token', null); $('k-msg').style.color = 'var(--muted)';
   $('k-msg').textContent = TX(tgInit() ? 'pass_removed' : 'logged_out');
   Object.keys(Q).forEach(function(k){ if (Q[k].src === 'eod') Q[k].src = 'free' });
   apiGen++; loadData(); apiLoop();
@@ -1723,7 +1746,7 @@ safe(function(){ setInterval(renderEco, 60000) });
 safe(function(){ binanceSnapshot().then(binanceStream).catch(startGecko) });
 safe(function(){ loadGlobal(); setInterval(loadGlobal, 300000) });
 safe(function(){ store('eodhd_key', null); store('finnhub_key', null) });
-safe(function(){ loadConfig().then(apiLoop) });
+safe(function(){ loadConfig().then(movePass).then(apiLoop) });
 document.addEventListener('visibilitychange', function(){ if (document.hidden) cachePut('crypto', C); else if (API) apiLoop() });
 
 /* ======================= for fn.js: company, rates, personal and layout functions ======================= */
@@ -1736,7 +1759,7 @@ window.TERM = {
   api: function(){ return API }, loadConfig: loadConfig, pickApi: pickApi,
   newsTopic: function(pred, label, query){ show('p-news'); newsPred = pred; newsPredLabel = label; $('nq').value = query || ''; newsQuery = query || ''; setNewsFilter(pred ? 'pred' : 'all') },
   authHeaders: function(){ return authHeaders() }, wjson: wjson,
-  hasIdentity: function(){ return !!(tgInit() || ownerPass()) },
+  hasIdentity: function(){ return !!(tgInit() || ownerToken() || ownerPass()) },
   apiTier: function(){ return apiTier }, dmy: dmy, I: I, TX: TX
 };
 })();

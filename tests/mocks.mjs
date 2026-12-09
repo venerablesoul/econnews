@@ -11,6 +11,7 @@ export const worldPages = Object.fromEntries(["ccrv", "hivg", "oecd", "ddis", "w
 export const PAGES = "https://pages.test/econnews/";
 export const TOKEN = "123:TEST";
 export const OWNER = "111";
+export const PW = "owner-pass-1234567";
 export const sent = [];
 export const calls = [];
 export const flags = { failYahoo: false, failBinance: false, failGoogle: false, failGtx: false, failClients5: false, failSpark: false, failIss: false, failIssTls: false };
@@ -244,7 +245,7 @@ export class KV {
   async get(k) { return this.m.has(k) ? this.m.get(k).v : null; }
   async getWithMetadata(k) { return this.m.has(k) ? { value: this.m.get(k).v, metadata: this.m.get(k).meta || null } : { value: null, metadata: null }; }
   async put(k, v, o = {}) { this.puts++; this.m.set(k, { v: String(v), meta: o.metadata }); }
-  async delete(k) { this.m.delete(k); }
+  async delete(k) { this.dels = (this.dels || 0) + 1; this.m.delete(k); }
   async list({ prefix = "" } = {}) { return { keys: [...this.m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name, metadata: this.m.get(name).meta })), list_complete: true }; }
 }
 

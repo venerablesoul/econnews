@@ -1,6 +1,6 @@
 import {
-  LOGIN_MAX, TG_INIT_TTL,
-  arrow, cached, cors, esc, hex, hmac, hookKey, isOwnerChat, json, newsWorkflowUrl, pagesUrl, safeEqual, send, sha256hex,
+  LOGIN_MAX, LOGIN_MAX_ALL, PASS_MIN, SESSION_TTL, TG_INIT_TTL,
+  arrow, cached, cors, esc, hex, hmac, hookKey, ipKey, isOwnerChat, json, newsWorkflowUrl, overLimit, pagesUrl, safeEqual, send, sha256hex,
   memo, siteData, swr, syncKey, tg, within,
 } from "./lib.js";
 import { COMPANY_PARTS, getCompany, getCorr, getHistory, getIpos, getQuotes, mktName, parseSymbol, worldQuotes } from "./market.js";
@@ -31,6 +31,11 @@ const OWNER_TTL = 15;
 const QUOTES_WAIT = 1500;
 const QUOTES_MAX_AGE = 900;
 const UPSTREAM_TIMEOUT = 6000;
+const HEAVY = new Set(["/api/company", "/api/corr", "/api/perf", "/api/login"]);
+
+function tooMany() {
+  return cors(json({ ok: false, error: "too many requests" }, 429, { "Retry-After": "60", "Cache-Control": "no-store" }));
+}
 
 export default {
   async fetch(req, env, ctx) {
@@ -44,6 +49,12 @@ export default {
     try {
       if (req.method === "OPTIONS") return cors(new Response(null, { status: 204 }));
       if (url.pathname === "/tg" && req.method === "POST") return await webhook(req, env, ctx);
+      if (url.pathname.startsWith("/api/") && url.pathname !== "/api/ping") {
+        const ip = clientIp(req);
+        const heavy = HEAVY.has(url.pathname);
+        if (await overLimit(env.API_LIMIT, "ip:" + ip) || (heavy && await overLimit(env.HEAVY_LIMIT, "ip:" + ip))) return tooMany();
+      }
+      if (url.pathname === "/api/login" && req.method === "POST") return cors(await loginApi(req, env));
       if (url.pathname === "/api/quotes") return cors(await quotesApi(req, env, url.searchParams.get("only") || "", ctx));
       if (url.pathname === "/api/quote") return cors(await quoteApi(env, url));
       if (url.pathname === "/api/company") return cors(await companyApi(env, url));
@@ -55,7 +66,9 @@ export default {
       if (url.pathname === "/api/search") return cors(json(await getSearch(env, url.searchParams.get("q")), 200, { "Cache-Control": "public, max-age=3600" }));
       if (url.pathname === "/api/perf") return cors(json(await getPerf(env, (url.searchParams.get("s") || "").split(","), ctx), 200, { "Cache-Control": "public, max-age=120" }));
       if (url.pathname === "/api/me") {
-        return cors(json(await meApi(req, env, await whoIs(req, env), norm(url.searchParams.get("lang"))), 200, { "Cache-Control": "no-store" }));
+        const who = await whoIs(req, env);
+        if (req.method === "POST" && who && !who.owner && await overLimit(env.BOT_LIMIT, "me:" + who.id)) return tooMany();
+        return cors(json(await meApi(req, env, who, norm(url.searchParams.get("lang"))), 200, { "Cache-Control": "no-store" }));
       }
       if (url.pathname === "/sync/live" && req.method === "POST") return await syncLive(req, env);
       if (url.pathname === "/subs" && req.method === "GET") return await subsList(req, env);
@@ -151,13 +164,17 @@ async function newsOn(env, chat) {
   return (await env.SUBS.get("u:" + chat.id)) !== null;
 }
 
+async function ownerOff(env, off) {
+  const now = (await env.SUBS.get(OWNER_OFF)) !== null;
+  if (now === off) return;
+  if (off) await env.SUBS.put(OWNER_OFF, "1");
+  else await env.SUBS.delete(OWNER_OFF);
+}
+
 async function setNews(env, chat, from, on) {
-  if (isOwnerChat(env, chat.id)) {
-    if (on) await env.SUBS.delete(OWNER_OFF);
-    else await env.SUBS.put(OWNER_OFF, "1");
-  }
+  if (isOwnerChat(env, chat.id)) await ownerOff(env, !on);
   if (on) await subscribe(env, chat, from);
-  else await env.SUBS.delete("u:" + chat.id);
+  else if ((await env.SUBS.get("u:" + chat.id)) !== null) await env.SUBS.delete("u:" + chat.id);
   return on;
 }
 
@@ -230,12 +247,19 @@ async function webhook(req, env, ctx) {
 
 const OLD_CALLBACKS = ["news", "markets", "calendar", "trades", "map"];
 
+async function flooding(env, from, chat) {
+  const id = (from && from.id) || (chat && chat.id);
+  if (!id || isOwnerChat(env, id)) return false;
+  return overLimit(env.BOT_LIMIT, "tg:" + id);
+}
+
 export async function handleUpdate(update, env) {
   if (update.callback_query) {
     const cq = update.callback_query;
     await tg(env, "answerCallbackQuery", { callback_query_id: cq.id });
     const raw = cq.message && cq.message.chat;
     if (!raw) return;
+    if (await flooding(env, cq.from, raw)) return;
     const chat = { ...raw, lang: await getLang(env, raw.id) };
     chat.newsOn = await newsOn(env, chat);
     if (cq.data === "menu") return command("menu", [], "", chat, cq.from || {}, env);
@@ -258,6 +282,7 @@ export async function handleUpdate(update, env) {
   }
   const msg = update.message;
   if (!msg || !msg.chat || typeof msg.text !== "string") return;
+  if (await flooding(env, msg.from, msg.chat)) return;
   const chat = { ...msg.chat, lang: await getLang(env, msg.chat.id) };
   chat.newsOn = await newsOn(env, chat);
   const text = msg.text.trim();
@@ -287,7 +312,7 @@ async function command(cmd, args, rest, chat, from, env) {
   const X = L(chat.lang);
   if (cmd === "start") {
     const fresh = await subscribe(env, chat, from);
-    if (owner) await env.SUBS.delete(OWNER_OFF);
+    if (owner) await ownerOff(env, false);
     chat.newsOn = true;
     const hello = X.t("hello", { fresh, owner })
       .filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n").trim();
@@ -459,11 +484,12 @@ async function telegramUser(initData, env) {
 
 const LOGIN_WINDOW = 15 * 60 * 1000;
 const LOGIN_LOCK = 30 * 60;
+const ALL = "all";
 const misses = new Map();
 const locks = new Map();
 
 function clientIp(req) {
-  return req.headers.get("CF-Connecting-IP") || "unknown";
+  return ipKey(req.headers.get("CF-Connecting-IP"));
 }
 
 function remember(map, key, value) {
@@ -471,45 +497,90 @@ function remember(map, key, value) {
   map.set(key, value);
 }
 
-async function lockedOut(env, ip) {
+export function passwordOn(env) {
+  return !!env.OWNER_ID && String(env.TERMINAL_PASSWORD || "").length >= PASS_MIN;
+}
+
+async function lockedOut(env, who) {
   const now = Date.now();
-  const l = locks.get(ip);
+  const l = locks.get(who);
   if (l && now - l.checked < 60000) return l.until > now;
-  const v = env.SUBS ? await env.SUBS.get("lock:" + ip) : null;
+  const v = env.SUBS ? await env.SUBS.get("lock:" + who) : null;
   const until = v ? Number(v) || now + LOGIN_LOCK * 1000 : 0;
-  remember(locks, ip, { until, checked: now });
+  remember(locks, who, { until, checked: now });
   return until > now;
 }
 
+async function lock(env, who, now) {
+  const until = now + LOGIN_LOCK * 1000;
+  remember(locks, who, { until, checked: now });
+  console.log("owner password: too many wrong guesses, locked", who);
+  if (env.SUBS) await env.SUBS.put("lock:" + who, String(until), { expirationTtl: LOGIN_LOCK });
+}
+
+async function miss(env, who, hash, max, now) {
+  const m = misses.get(who);
+  const cur = m && now - m.at < LOGIN_WINDOW ? m : { at: now, seen: new Set() };
+  cur.seen.add(hash);
+  if (cur.seen.size < max) {
+    remember(misses, who, cur);
+    return;
+  }
+  misses.delete(who);
+  await lock(env, who, now);
+}
+
 async function ownerPassword(req, env, pass) {
-  if (!env.TERMINAL_PASSWORD || !env.OWNER_ID) return false;
+  if (!passwordOn(env) || pass.length > 256) return false;
   const ip = clientIp(req);
-  if (await lockedOut(env, ip)) return false;
+  if (await lockedOut(env, ALL) || await lockedOut(env, ip)) return false;
   if (await safeEqual(pass, env.TERMINAL_PASSWORD)) {
     misses.delete(ip);
     return true;
   }
-  const now = Date.now();
-  const m = misses.get(ip);
-  const cur = m && now - m.at < LOGIN_WINDOW ? m : { at: now, seen: new Set() };
-  cur.seen.add(await sha256hex(pass));
-  if (cur.seen.size < LOGIN_MAX) {
-    remember(misses, ip, cur);
-    return false;
-  }
-  misses.delete(ip);
-  const until = now + LOGIN_LOCK * 1000;
-  remember(locks, ip, { until, checked: now });
-  console.log("owner password: too many wrong guesses, locked", ip);
-  if (env.SUBS) await env.SUBS.put("lock:" + ip, String(until), { expirationTtl: LOGIN_LOCK });
+  const now = Date.now(), hash = await sha256hex(pass);
+  await miss(env, ip, hash, LOGIN_MAX, now);
+  await miss(env, ALL, hash, LOGIN_MAX_ALL, now);
   return false;
 }
 
-async function whoIs(req, env) {
-  const pass = req.headers.get("X-Owner-Key");
-  if (pass && await ownerPassword(req, env, pass)) {
-    return { id: String(env.OWNER_ID).trim(), owner: true, name: "owner" };
+async function sessionKey(env) {
+  return hmac("econnews-owner-session", env.TELEGRAM_BOT_TOKEN + "\n" + env.TERMINAL_PASSWORD);
+}
+
+async function sessionSig(env, exp) {
+  return hex(await hmac(await sessionKey(env), "owner:" + String(env.OWNER_ID).trim() + ":" + exp));
+}
+
+export async function ownerSession(env, now = Date.now()) {
+  const exp = Math.floor(now / 1000) + SESSION_TTL;
+  return { token: exp + "." + await sessionSig(env, exp), exp };
+}
+
+async function sessionOk(env, token) {
+  if (!passwordOn(env) || !env.TELEGRAM_BOT_TOKEN) return false;
+  const m = /^(\d{9,11})\.([0-9a-f]{64})$/.exec(String(token || ""));
+  if (!m) return false;
+  const exp = Number(m[1]), now = Date.now() / 1000;
+  if (exp < now || exp > now + SESSION_TTL + 300) return false;
+  return safeEqual(await sessionSig(env, m[1]), m[2]);
+}
+
+async function loginApi(req, env) {
+  const pass = req.headers.get("X-Owner-Key") || "";
+  if (!pass || !(await ownerPassword(req, env, pass))) {
+    return json({ ok: false, error: "wrong password" }, 200, { "Cache-Control": "no-store" });
   }
+  const s = await ownerSession(env);
+  return json({ ok: true, tier: "owner", token: s.token, exp: s.exp }, 200, { "Cache-Control": "no-store" });
+}
+
+async function whoIs(req, env) {
+  const owner = () => ({ id: String(env.OWNER_ID).trim(), owner: true, name: "owner" });
+  const token = req.headers.get("X-Owner-Token");
+  if (token && await sessionOk(env, token)) return owner();
+  const pass = req.headers.get("X-Owner-Key");
+  if (pass && await ownerPassword(req, env, pass)) return owner();
   const init = req.headers.get("X-Tg-Init");
   if (init && env.TELEGRAM_BOT_TOKEN) {
     const u = await telegramUser(init, env);

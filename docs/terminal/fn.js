@@ -1987,6 +1987,7 @@ var My = (function(){
   function openSym(s){ if (isStock(s)) openDes(s, 'DES'); else T.runCommand(s) }
   function renderW(box){
     var fm = form(TX('w_ph'), TX('add'), function(v){ st.noDraft = true; addWatch(v.split(/[\s,]+/).filter(Boolean)) });
+    fm.i.value = takePrefill('W');
     box.appendChild(fm.f);
     if (!st.w.length) { box.appendChild(el('div', 'empty', TX('w_empty'))); return }
     var tb = table(cols(TX('w_cols'), [1]));
@@ -2240,7 +2241,7 @@ function pollLive(){
 setInterval(pollLive, 60000);
 
 /* ======================= commands ======================= */
-var C = T.CMDS;
+var C = T.CMDS, fromLink = false;
 function desCmd(tab){ return function(arg){ openDes(arg, tab) } }
 ['DES', 'FA', 'ERN', 'EE', 'ANR', 'CN', 'HDS', 'DVD', 'RV', 'CF'].forEach(function(k){ C[k] = desCmd(k); T.SUFFIX[k] = 1 });
 C.OMON = function(arg){ if (arg && String(arg).trim()) openDes(arg, 'OMON'); else openAna('OPT') }; T.SUFFIX.OMON = 1; C.OPT = C.OMON; C['ОПЦИОНЫ'] = C.OMON;
@@ -2263,7 +2264,7 @@ C['ТЕПЛОКАРТА'] = C['КАРТАРЫНКА'] = C.IMAP;
 C.GC = function(){ openGc('GC') }; C.CURVE = C.GC; C.YCRV = C.GC; C['КРИВЫЕ'] = C.GC; C['ОБЛИГАЦИИ'] = C.GC; C['GOVT'] = C.GC;
 C.CB = function(){ openGc('CB') }; C.CBR = C.CB; C['СТАВКИ'] = C.CB;
 C.WIRP = function(){ openGc('WIRP') }; C.FEDWATCH = C.WIRP;
-C.W = function(arg){ if (arg) My.addWatch(String(arg).split(/[\s,]+/)); My.open('W') };
+C.W = function(arg){ if (arg && !fromLink) My.addWatch(String(arg).split(/[\s,]+/)); My.open('W', fromLink ? arg : '') };
 C.WATCH = C.W; C['СПИСОК'] = C.W;
 C.PORT = function(arg){ My.open('PORT', arg || '') }; C['ПОРТФЕЛЬ'] = C.PORT;
 C.ALRT = function(arg){ My.open('ALRT', arg || '') }; C.ALERT = C.ALRT; C['АЛЕРТ'] = C['АЛЕРТЫ'] = C.ALRT;
@@ -2299,7 +2300,7 @@ Promise.all([T.loadConfig(), domReady]).then(function(){
   setTimeout(function(){ if (!document.hidden) page(PERF_FILE, 60).catch(function(){}); Keep.sweep() }, 2500);
   try {
     var start = new URLSearchParams(location.search).get('cmd');
-    if (start) T.runCommand(start);
+    if (start) { fromLink = true; try { T.runCommand(start) } finally { fromLink = false } }
   } catch(e){}
   My.sync().then(function(){ if (visible('p-my')) My.render() });
 });

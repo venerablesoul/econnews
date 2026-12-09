@@ -13,6 +13,7 @@ import urllib.request
 CF = "https://api.cloudflare.com/client/v4"
 WORKER_NAME = "econnews-bot"
 KV_TITLE = "econnews-subs"
+PASS_MIN = 16
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
@@ -132,6 +133,10 @@ def secrets():
         json.dump(out, f)
     os.chmod(path, 0o600)
     print("Server secrets:", ", ".join(sorted(out)))
+    if "TERMINAL_PASSWORD" in out and len(out["TERMINAL_PASSWORD"]) < PASS_MIN:
+        print(f"::warning::TERMINAL_PASSWORD is shorter than {PASS_MIN} characters, so the server turns the browser password "
+              "sign-in off. Set 24 or more random characters in the TERMINAL_PASSWORD secret.")
+        github_env(PASS_SHORT="1")
     if "FINNHUB_API_KEY" not in out:
         print("::warning::No FINNHUB_API_KEY secret — US stock quotes and company data will not work (the key is free: finnhub.io).")
     if "EODHD_API_KEY" not in out:
@@ -141,6 +146,16 @@ def secrets():
 def tg(method, body=None):
     status, d = http("POST", f"https://api.telegram.org/bot{env('TELEGRAM_BOT_TOKEN')}/{method}", body or {})
     return d
+
+
+def nolimits():
+    toml = os.path.join(HERE, "wrangler.toml")
+    with open(toml, encoding="utf-8") as f:
+        text = f.read()
+    cut = re.sub(r"\[\[ratelimits\]\][\s\S]*?(?=\n\[\[(?!ratelimits)|\n\[(?!\[|ratelimits)|\Z)", "", text).rstrip() + "\n"
+    with open(toml, "w", encoding="utf-8") as f:
+        f.write(cut)
+    print("wrangler.toml without request limits")
 
 
 COMMANDS = [
@@ -230,7 +245,7 @@ def telegram():
     errors = (q or {}).get("errors") or []
 
     owner = env("TELEGRAM_CHAT_ID")
-    mark = lambda name: "✅" if env(name) else "—"
+    mark = lambda name: "✅" if env(name) or env("HAS_" + name) == "true" else "—"
     text = (
         "✅ <b>The bot server is running</b>\n"
         f"Address: {url}\n"
@@ -241,6 +256,7 @@ def telegram():
         f"✅ free world quotes (Yahoo Finance){f' — {world} instruments' if world else ''}\n"
         f"{mark('EODHD_API_KEY')} paid key (EODHD) — optional, only for you\n"
         f"{mark('TERMINAL_PASSWORD')} owner password for the terminal in a browser\n"
+        + (f"⚠️ the password is shorter than {PASS_MIN} characters, so browser sign-in with it is off\n" if env("PASS_SHORT") else "")
         + (f"\n⚠️ {'; '.join(errors)}\n" if errors else "")
         + "\nLanguage: /lang ru — по-русски. Open the terminal with the «🖥 Terminal» button so it recognises you."
     )
@@ -266,4 +282,4 @@ def config():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    {"prepare": prepare, "secrets": secrets, "telegram": telegram, "config": config}.get(cmd, lambda: fail("command?"))()
+    {"prepare": prepare, "secrets": secrets, "telegram": telegram, "config": config, "nolimits": nolimits}.get(cmd, lambda: fail("command?"))()

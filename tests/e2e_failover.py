@@ -50,18 +50,24 @@ def main():
         r = urllib.request.urlopen(relay + "/api/quote?s=AAPL,BTC")
         q = json.loads(r.read())
         check("relay: quotes pass through", q.get("ok") and "AAPL" in json.dumps(q), str(q)[:200])
-        for bad in ("/subs", "/sync/live", "/tg", "/api/../subs"):
+        for bad in ("/subs", "/sync/live", "/tg", "/api/../subs", "/api/%2e%2e/subs", "/api/%2E%2E%2Fsubs"):
             try:
                 urllib.request.urlopen(relay + bad)
                 code = 200
             except urllib.error.HTTPError as e:
                 code = e.code
             check("relay: refuses " + bad, code == 404, code)
-        req = urllib.request.Request(relay + "/api/me", headers={"X-Owner-Key": "pw"})
+        req = urllib.request.Request(relay + "/api/me", headers={"X-Owner-Key": E.OWNER_PW})
         me = json.loads(urllib.request.urlopen(req).read())
         check("relay: the owner's header reaches the server", me.get("ok") is not False and "owner" in json.dumps(me).lower(), str(me)[:200])
+        req = urllib.request.Request(relay + "/api/login", method="POST", headers={"X-Owner-Key": E.OWNER_PW})
+        tok = json.loads(urllib.request.urlopen(req).read()).get("token") or ""
+        req = urllib.request.Request(relay + "/api/me", headers={"X-Owner-Token": tok})
+        me = json.loads(urllib.request.urlopen(req).read())
+        check("relay: the owner's session reaches the server", bool(tok) and me.get("id") is not None and me.get("ok") is not False, str(me)[:200])
         req = urllib.request.Request(relay + "/api/ping", method="OPTIONS")
-        check("relay: OPTIONS preflight", urllib.request.urlopen(req).status == 204)
+        pre = urllib.request.urlopen(req)
+        check("relay: OPTIONS preflight", pre.status == 204 and "X-Owner-Token" in (pre.headers.get("Access-Control-Allow-Headers") or ""))
 
         def run(config, name):
             errors = []
