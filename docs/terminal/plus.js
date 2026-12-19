@@ -83,7 +83,7 @@ function xyChart(box, sets, o){
 var curDN = (function(){ try { return new Intl.DisplayNames([I.lang], {type: 'currency'}) } catch(e){ return null } })();
 var regDN = (function(){ try { return new Intl.DisplayNames([I.lang], {type: 'region'}) } catch(e){ return null } })();
 function curName(c){ try { var n = curDN && curDN.of(c); return n && n !== c ? n : c } catch(e){ return c } }
-function regName(c2, en){ if (I.lang === 'en' || !c2) return en || c2 || ''; try { var n = regDN && regDN.of(c2); return n && n !== c2 ? n : en || c2 } catch(e){ return en || c2 } }
+function regName(c2, en){ if (I.lang === 'en' || !c2) return en || c2 || ''; try { var n = regDN && regDN.of(c2); return n && n !== c2 ? n.charAt(0).toLocaleUpperCase() + n.slice(1) : en || c2 } catch(e){ return en || c2 } }
 function per(k){ return TX('pl_per')[['1d', '1w', '1m', '3m', 'ytd', '1y'].indexOf(k)] }
 var PERS = ['1d', '1w', '1m', '3m', 'ytd', '1y'], HEAT = {'1d': 2, '1w': 4, '1m': 8, '3m': 12, 'ytd': 20, '1y': 30};
 function perf(list){ return F.perf ? F.perf(list, {ttl: 300, timeout: 45}) : F.api('/api/perf?s=' + list.map(encodeURIComponent).join(','), {ttl: 300, timeout: 45}) }
@@ -467,7 +467,7 @@ function drawIfmo(box, st, seq){
       var head = TX('pl_ifmo_cols', y), keys = [null, 'rate', 'inf', 'real', 'inf2', null];
       var tb = sortTable(head.map(function(t, i){ return {t: t, k: keys[i], l: i === 0} }), rows, ifmo, 'real', paint);
       list.forEach(function(r){
-        var tr = el('tr'); tr.appendChild(td((r.x.flag || '') + ' ' + F.locName(r.x), 'l'));
+        var tr = el('tr'); tr.appendChild(td((r.x.flag ? r.x.flag + '\u00a0' : '') + F.locName(r.x), 'l'));
         tr.appendChild(td(num(r.rate, 2) + '%', 'num')); tr.appendChild(td(r.inf == null ? '—' : num(r.inf, 1) + '%', 'num'));
         tr.appendChild(td(r.real == null ? '—' : (r.real > 0 ? '+' : '') + num(r.real, 2) + '%', 'num ' + cls(r.real)));
         tr.appendChild(td(r.inf2 == null ? '—' : num(r.inf2, 1) + '%', 'num'));
@@ -498,7 +498,7 @@ function drawWira(box, st, seq){
     var out = el('div'); box.appendChild(out);
     $('nrg-sub').textContent = d.source || '';
     var top = rows.slice(0, 15), bl = el('div', 'blk');
-    bl.appendChild(F.svgBars(top.map(function(r){ return {label: r.c, full: r.name, values: [r.tot - (r.gold || 0), r.gold || 0], fmt: function(v, k){ return TX(k ? 'pl_gold' : 'pl_fxonly') + ' $' + fmt(v, 0) + TX('pl_bn') }} }), ['fx', 'gold'], ['#6ea8ff', '#e0b23c'], 200, {yfmt: function(v){ return '$' + fmt(v, 0) + TX('pl_bn') }, names: [TX('pl_fxonly'), TX('pl_gold')]}));
+    bl.appendChild(F.svgBars(top.map(function(r){ return {label: r.c, full: r.name, values: [r.tot - (r.gold || 0), r.gold || 0], fmt: function(v, k){ return TX(k ? 'pl_gold' : 'pl_fxonly') + ' $' + fmt(v, 0) + TX('pl_bn') }} }), ['fx', 'gold'], ['#6ea8ff', '#e0b23c'], 200, {yfmt: function(v){ return Math.abs(v) >= 1000 ? '$' + fmt(v / 1000, v % 1000 ? 1 : 0) + TX('pl_tn') : '$' + fmt(v, 0) + TX('pl_bn') }, names: [TX('pl_fxonly'), TX('pl_gold')]}));
     box.insertBefore(bl, f);
     function paint(){
       clear(out);
@@ -657,7 +657,7 @@ function drawWbg(box, st, seq){
       var tb = sortTable(head.map(function(t, i){ return {t: t, k: keys[i], l: i === 0} }), rows, wbg, 'raw', paint);
       list.forEach(function(r){
         var tr = el('tr', r.c === 'USA' ? 'me' : null); tr.appendChild(td(r.name, 'l'));
-        tr.appendChild(td(num(r.lp, 2) + ' ' + (r.cur || ''), 'num')); tr.appendChild(td('$' + num(r.usd, 2), 'num')); tr.appendChild(td(num(r.ppp, r.ppp >= 100 ? 1 : 3), 'num'));
+        tr.appendChild(td(num(r.lp, r.lp % 1 ? 2 : 0) + ' ' + (r.cur || ''), 'num')); tr.appendChild(td('$' + num(r.usd, 2), 'num')); tr.appendChild(td(num(r.ppp, r.ppp >= 100 ? 1 : 3), 'num'));
         tr.appendChild(td(num(r.ex, r.ex >= 100 ? 1 : 3), 'num'));
         [r.raw, r.adj, r.praw].forEach(function(v){ tr.appendChild(td(v == null ? '—' : pct(v, 1), 'num ' + cls(v))) });
         tb.body.appendChild(tr);
@@ -849,7 +849,7 @@ function drawTk(box, st, seq){
       rows.forEach(function(r){
         var tr = el('tr', 'row'); tr.appendChild(td(r.t || r.s, 'l tkc')); tr.appendChild(td((I.ru && r.n_ru) || r.n || '', 'l'));
         tr.appendChild(td(r.type === 'market' ? TX('pl_t_market') : r.type === 'crypto' ? TX('pl_t_crypto') : r.type || '', 'l'));
-        var act = el('td', 'actions'); act.style.textAlign = 'right';
+        var act = el('td', 'acts');
         [['GP', function(){ T.runSymbol(r.s) }], ['DES', function(){ F.openDes(r.s, 'DES') }], ['HP', function(){ F.openHP(r.s) }]].forEach(function(x){
           var b = el('button', null, x[0]); b.onclick = function(e){ e.stopPropagation(); x[1]() }; act.appendChild(b) });
         tr.appendChild(act); tr.style.cursor = 'pointer'; tr.onclick = function(){ T.runSymbol(r.s) };

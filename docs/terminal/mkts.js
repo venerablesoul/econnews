@@ -85,7 +85,7 @@ function vol(v){ return v == null || !isFinite(v) || v <= 0 ? '—' : v >= 1e4 ?
 function capOk(r){ if (!ST.cap) return true; var c = CAPS.filter(function(x){ return x[0] === ST.cap })[0]; return r.mc != null && r.mc >= c[1] && (!c[2] || r.mc < c[2]) }
 function chOf(r){ return r.kind === 'c' ? r.c24h : r.ch }
 var regDN = (function(){ try { return new Intl.DisplayNames([I.lang], {type: 'region'}) } catch(e){ return null } })();
-function country(cc){ try { var n = regDN && regDN.of(cc); return n || cc } catch(e){ return cc } }
+function country(cc){ try { var n = regDN && regDN.of(cc); return n ? n.charAt(0).toLocaleUpperCase() + n.slice(1) : cc } catch(e){ return cc } }
 function chartSym(r){ return r.kind === 'c' ? r.s + '-USD' : r.kind === 'us' && r.x ? r.x + ':' + r.s : r.s }
 function opt(sel, v, label){ var o = new Option(label, v); sel.appendChild(o); return o }
 

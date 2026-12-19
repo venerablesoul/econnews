@@ -23,7 +23,7 @@ function block(box, title){ var b = el('div', 'blk'); if (title) b.appendChild(e
 function cap(n, text){ var s = el('small', null, ' ' + text); s.style.color = 'var(--faint)'; n.appendChild(s); return n }
 function pages(list){ return Promise.all(list.map(function(x){ return F.page(x[0], x[1]).catch(function(e){ if (x[2]) throw e; return null }) })) }
 var REG = (function(){ try { return new Intl.DisplayNames([I.lang], {type: 'region'}) } catch(e){ return null } })();
-function cname(c2, fb){ try { var n = REG && c2 && REG.of(c2); if (n && n !== c2) return n } catch(e){} return fb || c2 || '' }
+function cname(c2, fb){ try { var n = REG && c2 && REG.of(c2); if (n && n !== c2) return n.charAt(0).toLocaleUpperCase() + n.slice(1) } catch(e){} return fb || c2 || '' }
 var ISO2 = {AUS: 'AU', AUT: 'AT', BEL: 'BE', BGR: 'BG', BRA: 'BR', CAN: 'CA', CHE: 'CH', CHL: 'CL', CHN: 'CN', COL: 'CO', CRI: 'CR', CZE: 'CZ', DEU: 'DE',
   DNK: 'DK', ESP: 'ES', EST: 'EE', FIN: 'FI', FRA: 'FR', GBR: 'GB', GRC: 'GR', HRV: 'HR', HUN: 'HU', IDN: 'ID', IND: 'IN', IRL: 'IE', ISL: 'IS', ISR: 'IL',
   ITA: 'IT', JPN: 'JP', KOR: 'KR', LTU: 'LT', LUX: 'LU', LVA: 'LV', MEX: 'MX', NLD: 'NL', NOR: 'NO', NZL: 'NZ', POL: 'PL', PRT: 'PT', ROU: 'RO', RUS: 'RU',
@@ -117,7 +117,7 @@ function drawFwcv(box, st, seq){
     codes.forEach(function(k){
       var x = termStructure(k, curves[k]); if (!x) return;
       var tr = el('tr', 'row' + (k === fwcv.c ? ' me' : '')); tr.style.cursor = 'pointer';
-      tr.appendChild(td((curves[k].flag || '') + ' ' + curveName(curves[k]), 'l'));
+      tr.appendChild(td((curves[k].flag ? curves[k].flag + '\u00a0' : '') + curveName(curves[k]), 'l'));
       [x.zero(2), x.zero(10), x.fwd(1, 2), x.fwd(2, 3), x.fwd(5, 10), x.fwd(10, 20)].forEach(function(v){ tr.appendChild(td(rate(v), 'num')) });
       tr.appendChild(td(F.dmy(curves[k].date), 'num'));
       tr.onclick = function(){ fwcv.c = k; keep('w_fwcv', fwcv); drawFwcv(clear(box), st, seq) };
@@ -171,7 +171,7 @@ function drawWbi(box, st, seq){
       var tb = table(TX('w_wbi_ru_cols').map(function(t, i){ return {t: t, l: i === 0} }));
       d.ru.forEach(function(r){
         var yrs = (Date.parse(r.mat + 'T00:00:00Z') / 1000 - today) / (365.25 * DAY), nom = ru ? lin(ru.x.map(Number), ru.y, Math.max(ru.x[0], yrs)) : null;
-        var tr = el('tr'); tr.appendChild(cap(td(r.n, 'l'), r.s));
+        var tr = el('tr'); tr.appendChild(cap(td(I.ru ? r.n : String(r.n || '').replace(/^ОФЗ/, 'OFZ'), 'l'), r.s));
         tr.appendChild(td(F.dmy(r.mat), 'num')); tr.appendChild(td(r.px != null ? num(r.px, 3) + '%' : '—', 'num'));
         tr.appendChild(td(rate(r.y), 'num')); tr.appendChild(td(rate(nom), 'num')); tr.appendChild(td(nom != null ? rate(nom - r.y) : '—', 'num'));
         tb.body.appendChild(tr);
@@ -471,7 +471,7 @@ function drawOecd(box, st, seq){
       var head = TX('w_oecd_cols'), keys = [null, 'cli', 'd1', 'd3', null, 'bci', 'cci', null];
       var withCli = rows.filter(function(x){ return x.cli != null }), noCli = rows.filter(function(x){ return x.cli == null && (x.bci != null || x.cci != null) });
       var tb = sortTable(head.map(function(t, i){ return {t: t, k: keys[i], l: i === 0 || i === 4} }), rows, oecd, 'cli', function(){ keep('w_oecd', oecd); paint() });
-      [[true, TX('w_groups')], [false, TX('pl_countries')]].forEach(function(g){
+      [[true, TX('w_groups')], [false, TX('w_countries')]].forEach(function(g){
         var part = withCli.filter(function(x){ return !!x.r.grp === g[0] }); if (!part.length) return;
         H.grpRow(tb, g[1], head.length);
         sortBy(part, function(x){ return x[oecd.sk || 'cli'] }, oecd.sd || -1).forEach(function(x){

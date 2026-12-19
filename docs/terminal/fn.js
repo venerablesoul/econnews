@@ -235,7 +235,7 @@ function table(cols, opts){
   cols.forEach(function(c, i){
     var th = el('th', c.sort ? 'sort' : null, c.t);
     if (c.l) th.style.textAlign = 'left';
-    if (opts.sortKey && c.k === opts.sortKey) { th.classList.add('on'); th.textContent += opts.sortDir > 0 ? ' ▲' : ' ▼' }
+    if (opts.sortKey && c.k === opts.sortKey) { th.classList.add('on'); th.textContent += opts.sortDir > 0 ? '\u00a0▲' : '\u00a0▼' }
     if (c.sort && opts.onSort) th.onclick = function(){ opts.onSort(c.k) };
     tr.appendChild(th);
   });
@@ -257,8 +257,18 @@ function pruneCols(t){
     rows.concat(foot).forEach(function(r){ r.cells[c].style.display = want });
   }
 }
+function scroller(t){ for (var c = t.parentElement; c && c !== document.body; c = c.parentElement) if (/(auto|scroll|hidden)/.test(getComputedStyle(c).overflowX)) return c; return null }
+function markWide(t){
+  if (!t.isConnected) return;
+  var c = t.offsetWidth ? scroller(t) : null;
+  t.classList.remove('wide');
+  var on = !!c && t.offsetWidth > c.clientWidth + 2;
+  if (on) t.classList.add('wide');
+}
+var wideRO = window.ResizeObserver ? new ResizeObserver(function(es){ es.forEach(function(e){ markWide(e.target) }) }) : null;
+window.addEventListener('resize', function(){ document.querySelectorAll('table.tbl').forEach(markWide) });
 var pruneQ = [];
-function queuePrune(t){ if (!t || pruneQ.indexOf(t) >= 0) return; pruneQ.push(t); if (pruneQ.length === 1) (window.requestAnimationFrame || setTimeout)(function(){ var q = pruneQ; pruneQ = []; q.forEach(function(x){ try { if (document.body.contains(x)) pruneCols(x) } catch(e){} }) }) }
+function queuePrune(t){ if (!t || pruneQ.indexOf(t) >= 0) return; pruneQ.push(t); if (pruneQ.length === 1) (window.requestAnimationFrame || setTimeout)(function(){ var q = pruneQ; pruneQ = []; q.forEach(function(x){ try { if (document.body.contains(x)) { pruneCols(x); markWide(x); if (wideRO && !x.__ro) { x.__ro = 1; wideRO.observe(x) } } } catch(e){} }) }) }
 if (window.MutationObserver) new MutationObserver(function(ms){
   ms.forEach(function(m){ m.addedNodes.forEach(function(n){
     if (n.nodeType !== 1) return;
@@ -828,7 +838,7 @@ function desMain(box, d){
   var head = el('div', 'co-head');
   head.appendChild(el('span', 'tk', d.s)); head.appendChild(el('span', 'nm', p.name || ''));
   if (q.px != null) { head.appendChild(el('span', 'px', (d.kind === 'moex' ? '' : '$') + price(q.px) + (d.kind === 'moex' ? ' ₽' : ''))); head.appendChild(el('span', cls(q.ch), pct(q.ch) + TX('today_ch'))) }
-  var meta = el('div', 'meta', [p.ind, p.exch && String(p.exch).replace(/ - .*$/, ''), p.country, p.ipo ? 'IPO ' + dmy(p.ipo) : '', p.isin ? 'ISIN ' + p.isin : '', p.type].filter(Boolean).join(' · '));
+  var meta = el('div', 'meta', [p.ind && I.sector ? I.sector(p.ind) : p.ind, p.exch && String(p.exch).replace(/ - .*$/, ''), p.country, p.ipo ? 'IPO ' + dmy(p.ipo) : '', p.isin ? 'ISIN ' + p.isin : '', p.type].filter(Boolean).join(' · '));
   if (/^https?:\/\//i.test(p.web || '')) { var a = el('a', null, ' ' + p.web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')); a.href = p.web; a.target = '_blank'; a.rel = 'noopener'; meta.appendChild(document.createTextNode(' · ')); meta.appendChild(a) }
   head.appendChild(meta); box.appendChild(head);
   var co = d.co || {}, cp = co.profile || {}, wk = (co.wiki || {})[I.ru ? 'ru' : 'en'];
@@ -1510,7 +1520,7 @@ function drawImap(box, d){
   var tip = $('tm-tip'), scale = IMAP_SCALE[mode];
   squarify(list, 0, 0, W, H).forEach(function(sr){
     var sec = sr.it, inner = sec.rows.sort(function(a, b){ return b.mcap - a.mcap }).map(function(r){ return {r: r, a: r.mcap / sec.v * sr.w * sr.h} });
-    var top = 14;
+    var top = sr.w >= 30 && sr.h >= 30 ? 14 : 0;
     squarify(inner, sr.x, sr.y + top, sr.w, Math.max(1, sr.h - top)).forEach(function(c){
       var r = c.it.r, v = r[mode], tile = el('div', 'tile');
       tile.style.left = c.x + 'px'; tile.style.top = c.y + 'px'; tile.style.width = c.w + 'px'; tile.style.height = c.h + 'px';
@@ -1523,6 +1533,7 @@ function drawImap(box, d){
       tile.onmouseleave = function(){ tip.style.display = 'none' };
       box.appendChild(tile);
     });
+    if (!top) return;
     var lab = el('div', 'sec', sec.sec + ' ' + pct(sectorChange(sec.rows, mode), 1));
     lab.style.left = sr.x + 'px'; lab.style.top = sr.y + 'px'; lab.style.width = sr.w + 'px';
     box.appendChild(lab);
@@ -1616,7 +1627,7 @@ function drawCb(box, d){
   if (!rows.length) { box.appendChild(el('div', 'empty', TX('no_data_yet'))); return }
   var tb = table(cols(TX('cb_cols')));
   rows.forEach(function(c){
-    var tr = el('tr'); tr.appendChild(td(c.flag + ' ' + locName(c), 'l'));
+    var tr = el('tr'); tr.appendChild(td((c.flag ? c.flag + '\u00a0' : '') + locName(c), 'l'));
     tr.appendChild(td(c.lo != null ? num(c.lo, 2) + '–' + num(c.hi, 2) + '%' : num(c.rate, 2) + '%', 'num'));
     tr.appendChild(td(prevRate(c), 'num'));
     var dlt = c.prev != null ? Math.round((c.rate - c.prev) * 100) : null;
@@ -1646,13 +1657,13 @@ function drawWirp(box, d){
   var pn = TX('w_probs');
   w.meetings.forEach(function(m){
     var tr = el('tr'); tr.appendChild(td(dmy(m.date), 'l')); tr.appendChild(td(num(m.after, 3) + '%', 'num'));
-    tr.appendChild(td((m.d_bp > 0 ? '+' : '') + num(m.d_bp, 1) + TX('bp'), 'num ' + (m.d_bp > 0.5 ? 'up' : m.d_bp < -0.5 ? 'down' : 'flat')));
-    tr.appendChild(td((m.cum_bp > 0 ? '+' : '') + num(m.cum_bp, 1) + TX('bp'), 'num ' + (m.cum_bp > 0.5 ? 'up' : m.cum_bp < -0.5 ? 'down' : 'flat')));
+    tr.appendChild(td((m.d_bp > 0 ? '+' : '') + num(m.d_bp, 1), 'num ' + (m.d_bp > 0.5 ? 'up' : m.d_bp < -0.5 ? 'down' : 'flat')));
+    tr.appendChild(td((m.cum_bp > 0 ? '+' : '') + num(m.cum_bp, 1), 'num ' + (m.cum_bp > 0.5 ? 'up' : m.cum_bp < -0.5 ? 'down' : 'flat')));
     var cell = el('td', 'l'), bar = el('div', 'prob');
     var parts = [['cut50', '#a01818', pn.cut50], ['cut', '#ef5350', pn.cut], ['hold', '#6b7585', pn.hold], ['hike', '#2fbf71', pn.hike], ['hike50', '#0f7a3e', pn.hike50]];
-    var lbl = [];
-    parts.forEach(function(p){ var v = m[p[0]]; if (!v) return; var i = el('i'); i.style.width = v + '%'; i.style.background = p[1]; i.title = p[2] + ': ' + v + '%'; bar.appendChild(i); lbl.push(p[2] + ' ' + v + '%') });
-    cell.appendChild(bar); cell.appendChild(el('div', 'note', lbl.join(' · '))); cell.lastChild.style.padding = '2px 0 0';
+    var lbl = [], ps = TX('w_probs_s');
+    parts.forEach(function(p){ var v = m[p[0]]; if (!v) return; var i = el('i'); i.style.width = v + '%'; i.style.background = p[1]; i.title = p[2] + ': ' + v + '%'; bar.appendChild(i); lbl.push(ps[p[0]] + ' ' + v + '%') });
+    cell.appendChild(bar); var nt = el('div', 'note'); nt.style.padding = '2px 0 0'; lbl.forEach(function(x){ var ln = el('div', null, x); ln.style.whiteSpace = 'nowrap'; nt.appendChild(ln) }); cell.appendChild(nt);
     tr.appendChild(cell); tb.body.appendChild(tr);
   });
   box.appendChild(tb.t);

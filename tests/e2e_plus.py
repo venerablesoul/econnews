@@ -240,7 +240,7 @@ def run():
         page.wait_for_function("() => /Revenue|No financials|Couldn/.test(document.querySelector('#lab-body').textContent)", timeout=20000)
         cmd(page, "TK APPL")
         wait_text(page, "#lab-body", "APPLE INC")
-        page.click("#lab-body table tbody tr:first-child td.actions button:has-text('DES')")
+        page.click("#lab-body table tbody tr:first-child td.acts button:has-text('DES')")
         page.wait_for_selector("#p-des")
         cmd(page, "LAST")
         wait_text(page, "#lab-body", "TK APPL")

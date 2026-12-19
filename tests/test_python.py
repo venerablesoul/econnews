@@ -812,7 +812,7 @@ class CalendarNames(unittest.TestCase):
         for d in (nb._tr_cache, nb._tr_fail, nb._engine_off):
             d.clear()
         now = datetime(2026, 11, 25, 9, 0, tzinfo=timezone.utc)
-        ev = [{"title": "CB Consumer Confidence", "country": "USD", "impact": "High", "ts": "2026-11-25T15:00:00+00:00", "forecast": "92.4", "previous": "91.7"},
+        ev = [{"title": "Richmond Manufacturing Index", "country": "USD", "impact": "High", "ts": "2026-11-25T15:00:00+00:00", "forecast": "92.4", "previous": "91.7"},
               {"title": "CPI m/m", "country": "USD", "impact": "High", "ts": "2026-11-26T13:30:00+00:00", "forecast": "0.3%", "previous": "0.2%"}]
         calls = []
 
@@ -823,10 +823,10 @@ class CalendarNames(unittest.TestCase):
         with mock.patch.object(nb, "_gclient", gc):
             out = nb.page_calendar({"calendar": {"events": ev}}, now)
             again = nb.page_calendar({"calendar": {"events": ev}}, now)
-        self.assertEqual(out[0]["title_ru"], "[ru] CB Consumer Confidence")
-        self.assertEqual(out[0]["title_zh"], "[zh] CB Consumer Confidence")
+        self.assertEqual(out[0]["title_ru"], "[ru] Richmond Manufacturing Index")
+        self.assertEqual(out[0]["title_zh"], "[zh] Richmond Manufacturing Index")
         self.assertEqual(out[1]["title_ru"], "Инфляция (CPI), м/м", "the dictionary still comes first")
-        self.assertEqual(sorted(calls), [("ar", "CB Consumer Confidence"), ("ru", "CB Consumer Confidence"), ("zh", "CB Consumer Confidence")])
+        self.assertEqual(sorted(calls), [("ar", "Richmond Manufacturing Index"), ("ru", "Richmond Manufacturing Index"), ("zh", "Richmond Manufacturing Index")])
         self.assertEqual(again, out, "the second time comes from memory")
 
     def test_without_a_translator_the_english_name_stays(self):
@@ -834,10 +834,10 @@ class CalendarNames(unittest.TestCase):
         for d in (nb._tr_cache, nb._tr_fail, nb._engine_off):
             d.clear()
         now = datetime(2026, 11, 25, 9, 0, tzinfo=timezone.utc)
-        ev = [{"title": "BOC Gov Macklem Speaks", "country": "CAD", "impact": "Medium", "ts": "2026-11-25T15:00:00+00:00"}]
+        ev = [{"title": "Treasury Currency Report", "country": "CAD", "impact": "Medium", "ts": "2026-11-25T15:00:00+00:00"}]
         with mock.patch.object(nb, "prefetch", return_value=0):
             out = nb.page_calendar({"calendar": {"events": ev}}, now)
-        self.assertEqual(out[0]["title_ru"], "BOC Gov Macklem Speaks")
+        self.assertEqual(out[0]["title_ru"], "Treasury Currency Report")
         self.assertNotIn("title_zh", out[0])
 
 
@@ -1123,10 +1123,17 @@ class ChineseAndArabic(unittest.TestCase):
         fed = dict(cpi, title="Fed Chair Powell Speaks")
         self.assertEqual(cal.known_name(fed, "zh"), "美联储主席Powell讲话")
         self.assertEqual(cal.known_name(fed, "ar"), "كلمة رئيس الاحتياطي الفيدرالي (Powell)")
-        other = dict(cpi, title="Building Permits")
+        other = dict(cpi, title="Mortgage Delinquencies")
         self.assertIsNone(cal.known_name(other, "zh"))
-        self.assertEqual(cal.event_name(other, "zh", lambda t, lang: f"[{lang}] {t}"), "[zh] Building Permits")
-        self.assertEqual(cal.event_name(other, "ar"), "Building Permits", "no translator — the English name")
+        self.assertEqual(cal.event_name(other, "zh", lambda t, lang: f"[{lang}] {t}"), "[zh] Mortgage Delinquencies")
+        self.assertEqual(cal.event_name(other, "ar"), "Mortgage Delinquencies", "no translator — the English name")
+        uom = dict(cpi, title="Revised UoM Consumer Sentiment")
+        self.assertEqual(cal.known_name(uom, "ar"), "ثقة المستهلك لجامعة ميشيغان (معدلة)")
+        self.assertEqual(cal.known_name(uom, "ru"), "Потребительские настроения (Мичиган), уточн.")
+        pmi = dict(cpi, title="German Flash Manufacturing PMI")
+        self.assertEqual(cal.known_name(pmi, "ru"), "Германия: Деловая активность в промышленности (PMI), предв.")
+        self.assertEqual(cal.known_name(pmi, "zh"), "德国制造业PMI初值")
+        self.assertIsNone(cal.known_name(dict(cpi, title="German Buba Monthly Report"), "ru"))
         self.assertIn("预期 0.3%", cal.fmt_event(cpi, "zh"))
         self.assertIn("السابق 0.2%", cal.fmt_event(cpi, "ar"))
         self.assertEqual(cal.verdict("0.4%", "0.3%", "zh"), "高于预期")
