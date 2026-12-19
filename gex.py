@@ -3,7 +3,8 @@ from __future__ import annotations
 import json
 import math
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GEX_DIR = os.path.join(HERE, "docs", "gex")
@@ -13,6 +14,59 @@ SQ2PI = math.sqrt(2 * math.pi)
 MIN_T = 2 / 24 / 365
 MAX_DTE = 120
 IV_MIN, IV_MAX = 0.01, 5.0
+NY = ZoneInfo("America/New_York")
+AM_ROOTS = {"SPX", "NDX", "RUT"}
+
+
+def easter(y):
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = divmod(b, 4)
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l_ = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l_) // 451
+    n = h + l_ - 7 * m + 114
+    return date(y, n // 31, n % 31 + 1)
+
+
+def nyse_holidays(y):
+    def nth(month, wd, n):
+        d = date(y, month, 1)
+        d += timedelta(days=(wd - d.weekday()) % 7)
+        return d + timedelta(weeks=n - 1)
+
+    def last(month, wd):
+        d = date(y + (month == 12), month % 12 + 1, 1) - timedelta(days=1)
+        return d - timedelta(days=(d.weekday() - wd) % 7)
+
+    def obs(month, day):
+        d = date(y, month, day)
+        return d + timedelta(days=1) if d.weekday() == 6 else d - timedelta(days=1) if d.weekday() == 5 else d
+
+    out = {nth(1, 0, 3), nth(2, 0, 3), easter(y) - timedelta(days=2), last(5, 0), obs(6, 19), obs(7, 4), nth(9, 0, 1), nth(11, 3, 4), obs(12, 25)}
+    if date(y, 1, 1).weekday() != 5:
+        out.add(obs(1, 1))
+    return out
+
+
+def trading_day(d):
+    d = date.fromisoformat(d) if isinstance(d, str) else d
+    return d.weekday() < 5 and d not in nyse_holidays(d.year)
+
+
+def in_session(now):
+    et = now.astimezone(NY)
+    return trading_day(et.date()) and 9 * 60 + 30 <= et.hour * 60 + et.minute <= 16 * 60 + 30
+
+
+def expiry_utc(exp, root=""):
+    d = date.fromisoformat(exp)
+    if str(root or "").upper() in AM_ROOTS:
+        d -= timedelta(days=1)
+        while not trading_day(d):
+            d -= timedelta(days=1)
+    return datetime(d.year, d.month, d.day, 16, tzinfo=NY).astimezone(timezone.utc)
 
 
 def npdf(x):
@@ -93,9 +147,9 @@ def r2(x):
     return None if x is None else round(x, 2)
 
 
-def option(exp, cp, k, T, oi=0, iv=None, vol=0, bid=None, ask=None, last=None, S=None):
+def option(exp, cp, k, T, oi=0, iv=None, vol=0, bid=None, ask=None, last=None, S=None, am=False):
     return {"exp": exp, "cp": cp, "k": float(k), "T": max(T, MIN_T), "oi": float(oi or 0), "iv": iv, "vol": vol or 0,
-            "bid": bid, "ask": ask, "last": last, "S": S}
+            "bid": bid, "ask": ask, "last": last, "S": S, "am": bool(am)}
 
 
 def mid(o):
@@ -192,8 +246,9 @@ def analyze(chain, S, now, size=100.0, r=0.0, band=0.1, kind="equity", max_strik
         T = opts[0]["T"]
         a = atm_iv(ks, ivs, Se)
         near = min({o["k"] for o in opts}, key=lambda k: abs(k - Se))
-        c = next((o for o in opts if o["k"] == near and o["cp"] == "C"), None)
-        p = next((o for o in opts if o["k"] == near and o["cp"] == "P"), None)
+        at = sorted((o for o in opts if o["k"] == near), key=lambda o: o.get("am", False))
+        c = next((o for o in at if o["cp"] == "C"), None)
+        p = next((o for o in at if o["cp"] == "P"), None)
         st = (mid(c) or 0) + (mid(p) or 0) if c and p and mid(c) is not None and mid(p) is not None else None
         if st is not None and kind == "crypto":
             st *= Se
@@ -400,8 +455,15 @@ def write(sym, snap, now, src, extra=None, out_dir=None, hist_dir=None, intra_da
     h = load(path)
     S = snap["px"]
     day = session_day(now, snap.get("kind"))
-    trading = (lambda d: True) if snap.get("kind") == "crypto" else (lambda d: bool(d) and datetime.fromisoformat(d).weekday() < 5)
-    if not trading(day):
+    crypto = snap.get("kind") == "crypto"
+    trading = (lambda d: True) if crypto else (lambda d: bool(d) and trading_day(d))
+    live = (lambda t: True) if crypto else (lambda t: bool(t) and in_session(datetime.fromisoformat(t)))
+    if not trading(day) or not live(now.isoformat()):
+        if h and not crypto:
+            clean_i = [x for x in h.get("intra") or [] if trading(x.get("day")) and live(x.get("t"))]
+            clean_d = [x for x in h.get("days") or [] if trading(x.get("d"))]
+            if len(clean_i) != len(h.get("intra") or []) or len(clean_d) != len(h.get("days") or []):
+                dump(path, {**h, "intra": clean_i, "days": clean_d})
         return doc
     near = [(k, n) for k, n in zip(snap["k"], [(c or 0) + (p or 0) for c, p in zip(snap["gc"], snap["gp"])])
             if abs(k / S - 1) <= intra_band]
@@ -409,7 +471,7 @@ def write(sym, snap, now, src, extra=None, out_dir=None, hist_dir=None, intra_da
     pt = {"t": now.isoformat(), "day": day, "px": S, "k": [k for k, _ in near], "g": [sig(n, 3) for _, n in near],
           "zero": lv.get("zero"), "cw": lv.get("cwall"), "pw": lv.get("pwall"), "gex": snap["tot"].get("gex"),
           "iv": em.get("iv30"), "st": em.get("straddle_pct")}
-    intra = [x for x in h.get("intra") or [] if x.get("t", "") < pt["t"] and trading(x.get("day"))] + [pt]
+    intra = [x for x in h.get("intra") or [] if x.get("t", "") < pt["t"] and trading(x.get("day")) and live(x.get("t"))] + [pt]
     days_kept = sorted({x.get("day") for x in intra})[-intra_days:]
     intra = [x for x in intra if x.get("day") in days_kept][-400:]
     row = {"d": day, "px": S, "gex": snap["tot"].get("gex"), "zero": lv.get("zero"), "cw": lv.get("cwall"),
@@ -420,7 +482,7 @@ def write(sym, snap, now, src, extra=None, out_dir=None, hist_dir=None, intra_da
     return doc
 
 
-def from_cboe(payload, now, close_utc_hour=21):
+def from_cboe(payload, now):
     import options as opt_mod
     d = (payload or {}).get("data") or {}
     S = opt_mod._n(d.get("current_price"), 6) or opt_mod._n(d.get("close"), 6)
@@ -430,8 +492,8 @@ def from_cboe(payload, now, close_utc_hour=21):
         if not p:
             continue
         exp, cp, k = p
-        t_exp = datetime.fromisoformat(exp).replace(hour=close_utc_hour, tzinfo=timezone.utc)
-        T = (t_exp - now).total_seconds() / (365 * 86400)
+        root = opt_mod.occ_root(o.get("option"))
+        T = (expiry_utc(exp, root) - now).total_seconds() / (365 * 86400)
         if T <= 0:
             continue
         iv = o.get("iv")
@@ -440,5 +502,5 @@ def from_cboe(payload, now, close_utc_hour=21):
         except (TypeError, ValueError):
             iv = None
         chain.append(option(exp, cp, k, T, oi=o.get("open_interest") or 0, iv=iv, vol=o.get("volume") or 0,
-                            bid=o.get("bid"), ask=o.get("ask"), last=o.get("last_trade_price")))
+                            bid=o.get("bid"), ask=o.get("ask"), last=o.get("last_trade_price"), am=root in AM_ROOTS))
     return chain, S

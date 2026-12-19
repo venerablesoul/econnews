@@ -40,6 +40,11 @@ def parse_occ(code):
     return date(2000 + y, mo, d).isoformat(), m.group(3), int(m.group(4)) / 1000
 
 
+def occ_root(code):
+    m = OCC.match(code or "")
+    return m.group(1).strip().upper() if m else ""
+
+
 def _n(x, nd=2):
     try:
         v = float(x)
@@ -58,12 +63,14 @@ def max_pain(calls, puts):
     return best[1] if best else None
 
 
-def summarize(payload, today, n_chain=4, width=0.15, max_rows=30):
+def summarize(payload, today, n_chain=4, width=0.15, max_rows=30, now=None):
+    import gex
     d = (payload or {}).get("data") or {}
     px = _n(d.get("current_price"), 4) or _n(d.get("close"), 4)
     if not px:
         raise ValueError("Cboe: no price")
     by_exp = {}
+    oi_extra = {}
     for o in d.get("options") or []:
         p = parse_occ(o.get("option"))
         if not p:
@@ -71,7 +78,20 @@ def summarize(payload, today, n_chain=4, width=0.15, max_rows=30):
         exp, cp, k = p
         if exp < today.isoformat():
             continue
-        by_exp.setdefault(exp, {}).setdefault(k, {})[cp] = o
+        am = occ_root(o.get("option")) in gex.AM_ROOTS
+        if am and now is not None and gex.expiry_utc(exp, occ_root(o.get("option"))) <= now:
+            continue
+        side = by_exp.setdefault(exp, {}).setdefault(k, {})
+        have = side.get(cp)
+        if have is not None:
+            keep, drop = (have, o) if am else (o, have)
+            oi_extra[(exp, k, cp)] = oi_extra.get((exp, k, cp), 0) + (drop.get("open_interest") or 0)
+            o = keep
+        side[cp] = o
+    for (exp, k, cp), extra in oi_extra.items():
+        o = dict(by_exp[exp][k][cp])
+        o["open_interest"] = (o.get("open_interest") or 0) + extra
+        by_exp[exp][k][cp] = o
     exps = []
     chains = []
     for exp in sorted(by_exp)[:16]:
@@ -214,7 +234,7 @@ def yahoo_chain(sym, now=None, fast=False, session=None, sleep=0.25):
                 if not p:
                     continue
                 iv = _n(c.get("impliedVolatility"), 6)
-                T = (datetime.fromisoformat(p[0]).replace(hour=21, tzinfo=timezone.utc) - now).total_seconds() / (365 * 86400)
+                T = (gex.expiry_utc(p[0], occ_root(code)) - now).total_seconds() / (365 * 86400)
                 g = gex.greeks(px, p[2], max(T, gex.MIN_T), iv, R_USD) if iv and gex.IV_MIN < iv < gex.IV_MAX and T > 0 else None
                 opts.append({"option": code, "open_interest": int(c.get("openInterest") or 0), "volume": int(c.get("volume") or 0),
                              "iv": iv, "bid": _n(c.get("bid"), 4), "ask": _n(c.get("ask"), 4),
@@ -279,7 +299,7 @@ def build(now=None, limit=5, sleep=1.0, tickers=None, out_dir=OPT_DIR, summary_p
     for _, _, t in order:
         try:
             payload = fetcher(t) if fetcher else fetch(t, now, fast=t in FAST)
-            snap = summarize(payload, now.date())
+            snap = summarize(payload, now.date(), now=now)
             try:
                 g = None
                 if t in CORE:

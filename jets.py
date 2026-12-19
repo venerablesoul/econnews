@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+import time
+import urllib.error
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -44,10 +45,20 @@ MAKERS = {
 MAKER_OF = {t: m for m, ts in MAKERS.items() for t in ts}
 
 
-def _get(url, timeout=25):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+def _get(url, timeout=25, tries=3):
+    for i in range(tries):
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if i + 1 >= tries or e.code not in (429, 500, 502, 503, 504):
+                raise
+            time.sleep(float(e.headers.get("Retry-After") or 0) or 3 * (i + 1))
+        except (TimeoutError, OSError):
+            if i + 1 >= tries:
+                raise
+            time.sleep(3 * (i + 1))
 
 
 def low(a):
@@ -74,7 +85,23 @@ def count(payload):
     return len(seen), makers, types
 
 
-def build(now=None, path=OUT, fetch=_get, max_age_h=0.95):
+def total(fields, ts, near=2 * 3600):
+    live = [a for a in fields if a.get("h") and a["h"][-1][0] > ts - 86400]
+    stamps = sorted({t for a in live for t, _ in a["h"]})
+    out = {}
+    for t in stamps:
+        s, n = 0, 0
+        for a in live:
+            best = min(a["h"], key=lambda x: abs(x[0] - t))
+            if abs(best[0] - t) <= near:
+                s += best[1]
+                n += 1
+        if live and n == len(live):
+            out[t] = s
+    return out
+
+
+def build(now=None, path=OUT, fetch=_get, max_age_h=0.95, pause=1.0):
     now = now or datetime.now(timezone.utc)
     try:
         with open(path, encoding="utf-8") as f:
@@ -93,8 +120,12 @@ def build(now=None, path=OUT, fetch=_get, max_age_h=0.95):
         except Exception as e:
             return f[0], e
 
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        got = dict(ex.map(one, AIRFIELDS))
+    got = {}
+    for i, f in enumerate(AIRFIELDS):
+        if i and pause and fetch is _get:
+            time.sleep(pause)
+        k, v = one(f)
+        got[k] = v
     ok = sum(1 for v in got.values() if not isinstance(v, Exception))
     if not ok:
         e = next(iter(got.values()))
@@ -117,13 +148,7 @@ def build(now=None, path=OUT, fetch=_get, max_age_h=0.95):
         row.update({"h": h, "d1": round(sum(day) / len(day), 1) if day else None, "d7": round(sum(wk) / len(wk), 1) if wk else None,
                     "mx": max((x[1] for x in h), default=None)})
         out.append(row)
-    live = [a for a in out if a["h"] and a["h"][-1][0] > ts - 86400]
-    tot, cnt = {}, {}
-    for a in live:
-        for t, n in a["h"]:
-            tot[t] = tot.get(t, 0) + n
-            cnt[t] = cnt.get(t, 0) + 1
-    tot = {t: v for t, v in tot.items() if cnt[t] == len(live)}
+    tot = total(out, ts)
     data = {"updated": now.isoformat(), "source": "adsb.lol (ODbL)", "radius_nm": RADIUS_NM, "ceiling_ft": CEILING_FT,
             "fields": out, "total": [[t, tot[t]] for t in sorted(tot)][-KEEP_DAYS * 24:], "ok": ok}
     os.makedirs(os.path.dirname(path), exist_ok=True)

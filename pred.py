@@ -88,6 +88,26 @@ def poly_event(e, cat):
             "u": "https://polymarket.com/event/" + urllib.parse.quote(slug) if slug else None, "o": outs[:MAX_OUTCOMES], "more": max(0, len(outs) - MAX_OUTCOMES)}
 
 
+LADDER = re.compile(r"^\s*(above|below|over|under|more than|less than|at least)\s+[$]?(-?[\d.,]+)", re.I)
+
+
+def ladder(outs):
+    keys = [LADDER.match(o["n"]) for o in outs]
+    if len(outs) < 4 or not all(keys):
+        return None
+    try:
+        vals = [float(k.group(2).replace(",", "")) for k in keys]
+    except ValueError:
+        return None
+    rows = sorted(zip(vals, outs), key=lambda x: x[0])
+    live = [i for i, (_, o) in enumerate(rows) if 0.02 <= o["p"] <= 0.98]
+    if not live:
+        mid = min(range(len(rows)), key=lambda i: abs(rows[i][1]["p"] - 0.5))
+        live = [mid]
+    lo, hi = max(0, live[0] - 1), min(len(rows), live[-1] + 2)
+    return [o for _, o in rows[lo:hi]]
+
+
 def kalshi_event(e, series, cat):
     outs = []
     for m in e.get("markets") or []:
@@ -103,14 +123,16 @@ def kalshi_event(e, series, cat):
                      "v24": _f(m.get("volume_24h_fp")), "oi": _f(m.get("open_interest_fp")), "end": _iso(m.get("close_time"))})
     if not outs:
         return None
-    outs.sort(key=lambda o: -o["p"])
     v24 = sum(o["v24"] or 0 for o in outs)
+    outs.sort(key=lambda o: -o["p"])
+    lad = ladder(outs)
+    outs = lad or outs
     end = min((o["end"] for o in outs if o.get("end")), default=None)
     title = str(e.get("title") or "")
     sub = str(e.get("sub_title") or "")
     return {"src": "Kalshi", "id": "k:" + str(e.get("event_ticker") or ""), "cat": cat, "t": (title + (" · " + sub if sub and sub not in title else ""))[:160],
             "end": end, "vol": None, "v24": v24 or None, "liq": None, "u": "https://kalshi.com/markets/" + series.lower(),
-            "o": outs[:MAX_OUTCOMES], "more": max(0, len(outs) - MAX_OUTCOMES)}
+            "o": outs[:MAX_OUTCOMES], "more": max(0, len(outs) - MAX_OUTCOMES), **({"lad": 1} if lad else {})}
 
 
 def fetch_poly(fetch):
