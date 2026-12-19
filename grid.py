@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
@@ -10,6 +11,9 @@ from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "docs", "grid.json")
+CONFIG = os.path.join(HERE, "docs", "config.json")
+RELAY_H = 6
+_relay_since = 0.0
 EIA = "https://api.eia.gov/v2/electricity/rto/"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 DAYS = 8
@@ -65,6 +69,44 @@ def _get(url, timeout=60, tries=2):
             if i + 1 >= tries:
                 raise
         time.sleep(5)
+
+
+def _worker():
+    url = os.environ.get("WORKER_URL", "").strip()
+    if not url:
+        try:
+            with open(CONFIG, encoding="utf-8") as f:
+                url = (json.load(f).get("api") or "").strip()
+        except (FileNotFoundError, ValueError, AttributeError):
+            url = ""
+    tok = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    if not url or not tok:
+        return None
+    return url.rstrip("/"), hashlib.sha256(("econnews-sync:" + tok).encode()).hexdigest()
+
+
+def _via_worker(url, w, timeout=60):
+    req = urllib.request.Request(w[0] + "/eia/" + url[len(EIA):], headers={"Authorization": "Bearer " + w[1], "User-Agent": UA, "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"via the bot server: HTTP {e.code}: {e.read()[:120].decode('utf-8', 'replace')}") from None
+
+
+def fetch(url):
+    global _relay_since
+    w = _worker() if url.startswith(EIA) else None
+    if w and time.time() - _relay_since < RELAY_H * 3600:
+        return _via_worker(url, w)
+    try:
+        return _get(url)
+    except RuntimeError as e:
+        if not w or not str(e).startswith("HTTP 403"):
+            raise
+        print("  EIA refused the grid request from this server — asking through the bot server")
+        _relay_since = time.time()
+        return _via_worker(url, w)
 
 
 def _rows(payload):
@@ -126,7 +168,7 @@ def mix(rows):
     return by
 
 
-def build(now=None, path=OUT, fetch=_get, max_age_h=0.9):
+def build(now=None, path=OUT, fetch=fetch, max_age_h=0.9):
     key = os.environ.get("EIA_API_KEY", "").strip()
     if not key:
         return 0

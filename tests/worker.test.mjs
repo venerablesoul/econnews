@@ -571,6 +571,22 @@ await test("bot: the language buttons, and /lang zh and ar switch the chat every
   await msg("/lang en", ZHC); await msg("/lang en", ARC);
 });
 
+await test("/eia relays only the bot's power-grid requests", async () => {
+  const k = crypto.createHash("sha256").update("econnews-sync:" + TOKEN).digest("hex"), seen = [], realFetch = globalThis.fetch;
+  globalThis.fetch = (u, i) => {
+    if (String(u).startsWith("https://api.eia.gov/")) { seen.push(String(u)); return Promise.resolve(new Response(JSON.stringify({ response: { data: [{ value: "1" }] } }), { status: 200 })); }
+    return realFetch(u, i);
+  };
+  try {
+    assert.equal((await api("/eia/region-data/data/?api_key=x")).status, 403, "only the bot may use it");
+    const r = await api("/eia/region-data/data/?api_key=x&start=2026-12-10T00", { Authorization: "Bearer " + k });
+    assert.equal(r.json.response.data[0].value, "1");
+    assert.deepEqual(seen, ["https://api.eia.gov/v2/electricity/rto/region-data/data/?api_key=x&start=2026-12-10T00"]);
+    assert.equal((await api("/eia/petroleum/pri/data/", { Authorization: "Bearer " + k })).status, 404, "nothing else is relayed");
+    assert.equal(seen.length, 1);
+  } finally { globalThis.fetch = realFetch; }
+});
+
 await test("/subs gives each subscriber's language to the news bot", async () => {
   const k = crypto.createHash("sha256").update("econnews-sync:" + TOKEN).digest("hex");
   await env.SUBS.put("l:" + OWNER, "ru");
