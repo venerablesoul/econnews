@@ -1,0 +1,137 @@
+{
+"tff": [
+{
+"cftc_contract_market_code": "13874A",
+"report_date_as_yyyy_mm_dd": "2026-12-14T00:00:00.000",
+"open_interest_all": "2520349",
+"lev_money_positions_long": "284137",
+"lev_money_positions_short": "442514",
+"asset_mgr_positions_long": "1120850",
+"asset_mgr_positions_short": "220975",
+"dealer_positions_long_all": "165493",
+"dealer_positions_short_all": "1063525"
+},
+{
+"cftc_contract_market_code": "13874A",
+"report_date_as_yyyy_mm_dd": "2026-12-16T00:00:00.000",
+"open_interest_all": "2648405",
+"lev_money_positions_long": "285988",
+"lev_money_positions_short": "462272",
+"asset_mgr_positions_long": "1123758",
+"asset_mgr_positions_short": "232881",
+"dealer_positions_long_all": "172743",
+"dealer_positions_short_all": "1068556"
+}
+],
+"dis": [
+{
+"cftc_contract_market_code": "088691",
+"report_date_as_yyyy_mm_dd": "2026-12-16T00:00:00.000",
+"open_interest_all": "365321",
+"m_money_positions_long_all": "131231",
+"m_money_positions_short_all": "24321",
+"prod_merc_positions_long": "13314",
+"prod_merc_positions_short": "13466",
+"swap_positions_long_all": "21714",
+"swap__positions_short_all": "211937"
+}
+],
+"gold_mm": [
+[
+"2026-12-16",
+131231,
+24321,
+365321
+],
+[
+"2026-12-14",
+132002,
+24373,
+364820
+],
+[
+"2026-12-08",
+124338,
+25487,
+352525
+],
+[
+"2026-12-01",
+120824,
+28530,
+349733
+],
+[
+"2026-11-24",
+122882,
+21471,
+373563
+],
+[
+"2026-11-17",
+121994,
+19052,
+407834
+],
+[
+"2026-11-10",
+127406,
+15065,
+404725
+],
+[
+"2026-11-03",
+122283,
+18669,
+399169
+],
+[
+"2026-10-27",
+122508,
+16946,
+396810
+],
+[
+"2026-10-20",
+120970,
+16764,
+402279
+],
+[
+"2026-10-13",
+124747,
+17658,
+396345
+],
+[
+"2026-10-06",
+127101,
+16114,
+396109
+],
+[
+"2026-09-29",
+131711,
+11393,
+406456
+],
+[
+"2026-09-22",
+135699,
+8310,
+412800
+],
+[
+"2026-09-15",
+142394,
+9278,
+409899
+],
+[
+"2026-09-08",
+145804,
+10832,
+411227
+]
+]
+}

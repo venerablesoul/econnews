@@ -103,12 +103,31 @@ Numbers:
 """
 
 
+CLOSE_PROMPT = """You are a markets editor for a financial terminal. Below are today's closing figures for US stocks, rates,
+the dollar, commodities and bitcoin, the biggest movers and sectors, and the day's top headlines.
+In two short sentences (at most 300 characters in all) say what drove the session: name the main move and the
+headline or data that best explains it. Use only the facts given, no forecasts and no advice to buy or sell.
+Reply with JSON ONLY:
+{"en": "English text", "ru": "the same in Russian", "zh": "the same in simplified Chinese", "ar": "the same in Arabic"}
+
+Facts:
+"""
+
+
 def brief_note(facts, call=None):
+    return _note(BRIEF_PROMPT, facts, call)
+
+
+def close_note(facts, call=None):
+    return _note(CLOSE_PROMPT, facts, call)
+
+
+def _note(prompt, facts, call=None):
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if not key and call is None:
         return None
     model = os.environ.get("AI_MODEL", "").strip() or DEFAULT_MODEL
-    text = (call or _call)(BRIEF_PROMPT + facts, key, model)
+    text = (call or _call)(prompt + facts, key, model)
     m = re.search(r"\{.*\}", text or "", re.S)
     if not m:
         return None

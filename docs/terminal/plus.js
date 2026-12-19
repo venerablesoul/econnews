@@ -1088,10 +1088,10 @@ function grab(){
 
 /* ======================= panels and commands ======================= */
 var PCALC = Panel('p-calc', 'calc', {OVME: drawOvme, YAS: drawYas, FXCA: drawFxca, BETA: drawBeta});
-var PNRG = Panel('p-nrg', 'nrg', {NRG: drawNrg, NGAS: drawNgas, IFMO: drawIfmo, WIRA: drawWira});
+var PNRG = Panel('p-nrg', 'nrg', {NRG: drawNrg, NGAS: drawNgas, IFMO: drawIfmo, WIRA: drawWira, GRDM: function(box, st, seq){ return window.ALT ? window.ALT.drawGrdm(box, st, seq) : box.appendChild(el('div', 'empty', TX('pl_data_wait'))) }});
 var PGLOB = Panel('p-glob', 'glob', {WF: drawWf, GMM: drawGmm, WCR: drawWcr, WBG: drawWbg});
 var PLAB = Panel('p-lab', 'lab', {EQBT: drawEqbt, HS: drawHs, GF: drawGf, TK: drawTk, LAST: drawLast});
-[[PCALC, ['OVME', 'YAS', 'FXCA', 'BETA']], [PNRG, ['NRG', 'NGAS', 'IFMO', 'WIRA']], [PGLOB, ['WF', 'GMM', 'WCR', 'WBG']], [PLAB, ['EQBT', 'HS', 'GF', 'TK', 'LAST']]].forEach(function(x){
+[[PCALC, ['OVME', 'YAS', 'FXCA', 'BETA']], [PNRG, ['NRG', 'NGAS', 'IFMO', 'WIRA', 'GRDM']], [PGLOB, ['WF', 'GMM', 'WCR', 'WBG']], [PLAB, ['EQBT', 'HS', 'GF', 'TK', 'LAST']]].forEach(function(x){
   x[1].forEach(function(k){ C[k] = function(a){
     var w = String(a || '').trim().toUpperCase().split(/\s+/).filter(Boolean), last = w[w.length - 1];
     if (last && last !== k && T.SUFFIX[last] && C[last]) return C[last]((k + ' ' + w.slice(0, -1).join(' ')).trim());

@@ -82,6 +82,10 @@ jobs:
           TAGS: "yes"
           MORNING_HOUR: "9"
           BRIEF_HOUR: "16"
+          CLOSE_NOTE: "yes"
+          GOVC_ALERTS: "yes"
+          GOVC_MIN: "500000000"
+          GOVC_MIN_LISTED: "100000000"
           AISSTREAM_API_KEY: ${{ secrets.AISSTREAM_API_KEY }}
           EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
           CALENDAR: "yes"

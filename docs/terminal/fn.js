@@ -339,27 +339,28 @@ var PANELS = [
   {id:'p-tech', code:'TECH', name:TX('fn_tech')}, {id:'p-mon', code:'MOV', name:TX('fn_mon')}, {id:'p-map', code:'MAP', name:TX('fn_map')},
   {id:'p-gex', code:'GEX', name:TX('fn_gex')}, {id:'p-flow', code:'FLOW', name:TX('fn_flow')},
   {id:'p-calc', code:'OVME', name:TX('fn_calc')}, {id:'p-nrg', code:'NRG', name:TX('fn_nrg')}, {id:'p-glob', code:'WF', name:TX('fn_glob')}, {id:'p-lab', code:'EQBT', name:TX('fn_lab')},
-  {id:'p-all', code:'SCAN', name:TX('fn_all')}, {id:'p-fi', code:'FWCV', name:TX('fn_fi')}, {id:'p-wld', code:'CBQ', name:TX('fn_wld')}
+  {id:'p-all', code:'SCAN', name:TX('fn_all')}, {id:'p-fi', code:'FWCV', name:TX('fn_fi')}, {id:'p-wld', code:'CBQ', name:TX('fn_wld')},
+  {id:'p-alt', code:'GOVC', name:TX('fn_alt')}
 ];
 var LAYOUTS = {
   '1': {cols:'minmax(330px,26%) 1fr minmax(320px,25%)', rows:'62% 38%', areas:'"a b c" "a d e"', slots:['a','b','c','d','e'],
         def:['p-mkt','p-chart','p-crypto','p-news','p-eco'],
         pref:{'p-des':'c','p-gc':'c','p-my':'c','p-crypto':'c','p-hp':'b','p-eqs':'b','p-imap':'b','p-ana':'b','p-chart':'b','p-news':'d','p-eco':'e','p-trd':'e','p-mkt':'a',
               'p-tech':'b','p-mon':'b','p-map':'b','p-gex':'b','p-flow':'b',
-              'p-calc':'c','p-nrg':'b','p-glob':'b','p-lab':'b','p-all':'b','p-fi':'b','p-wld':'b'}},
+              'p-calc':'c','p-nrg':'b','p-glob':'b','p-lab':'b','p-all':'b','p-fi':'b','p-wld':'b','p-alt':'b'}},
   '4': {cols:'1fr 1fr', rows:'1fr 1fr', areas:'"a b" "c d"', slots:['a','b','c','d'], def:['p-chart','p-des','p-news','p-mkt'],
         pref:{'p-chart':'a','p-hp':'a','p-imap':'a','p-ana':'a','p-eqs':'c','p-des':'b','p-gc':'b','p-my':'d','p-mkt':'d','p-news':'c','p-eco':'d','p-trd':'d','p-crypto':'d',
               'p-tech':'a','p-mon':'c','p-map':'a','p-gex':'a','p-flow':'c',
-              'p-calc':'b','p-nrg':'a','p-glob':'a','p-lab':'a','p-all':'a','p-fi':'a','p-wld':'a'}},
+              'p-calc':'b','p-nrg':'a','p-glob':'a','p-lab':'a','p-all':'a','p-fi':'a','p-wld':'a','p-alt':'a'}},
   '6': {cols:'1fr 1fr 1fr', rows:'1fr 1fr', areas:'"a b c" "d e f"', slots:['a','b','c','d','e','f'],
         def:['p-mkt','p-chart','p-des','p-news','p-eqs','p-my'],
         pref:{'p-mkt':'a','p-chart':'b','p-hp':'b','p-des':'c','p-news':'d','p-eqs':'e','p-imap':'e','p-ana':'e','p-my':'f','p-gc':'f','p-eco':'f','p-trd':'f','p-crypto':'a',
               'p-tech':'b','p-mon':'e','p-map':'b','p-gex':'b','p-flow':'e',
-              'p-calc':'c','p-nrg':'b','p-glob':'e','p-lab':'b','p-all':'b','p-fi':'b','p-wld':'e'}},
+              'p-calc':'c','p-nrg':'b','p-glob':'e','p-lab':'b','p-all':'b','p-fi':'b','p-wld':'e','p-alt':'b'}},
   't': {cols:'minmax(300px,40%) 1fr', rows:'55% 45%', areas:'"a b" "c d"', slots:['a','b','c','d'], def:['p-mkt','p-chart','p-crypto','p-news'],
         pref:{'p-mkt':'a','p-chart':'b','p-hp':'b','p-imap':'b','p-eqs':'b','p-ana':'b','p-des':'c','p-gc':'c','p-my':'c','p-crypto':'c','p-news':'d','p-eco':'d','p-trd':'d',
               'p-tech':'b','p-mon':'b','p-map':'b','p-gex':'b','p-flow':'b',
-              'p-calc':'c','p-nrg':'b','p-glob':'b','p-lab':'b','p-all':'b','p-fi':'b','p-wld':'b'}}
+              'p-calc':'c','p-nrg':'b','p-glob':'b','p-lab':'b','p-all':'b','p-fi':'b','p-wld':'b','p-alt':'b'}}
 };
 var RENDER = {};
 var FN_ALL = [
@@ -389,6 +390,9 @@ var FN_ALL = [
   ['FWCV', TX('m_fwcv'), 'p-fi', 'FWCV'], ['WBI', TX('m_wbi'), 'p-fi', 'WBI'], ['DDIS', TX('m_ddis'), 'p-fi', 'DDIS'], ['FRD', TX('m_frd'), 'p-fi', 'FRD'],
   ['CCRV', TX('m_ccrv'), 'p-fi', 'CCRV'], ['CBQ', TX('m_cbq'), 'p-wld', 'CBQ'], ['OECD', TX('m_oecd'), 'p-wld', 'OECD'], ['HIVG', TX('m_hivg'), 'p-wld', 'HIVG'],
   ['EMI', TX('m_emi'), 'p-wld', 'EMI'],
+  ['GOVC', TX('m_govc'), 'p-alt', 'GOVC'], ['PRED', TX('m_pred'), 'p-alt', 'PRED'], ['COT', TX('m_cot'), 'p-alt', 'COT'], ['SHRT', TX('m_shrt'), 'p-alt', 'SHRT'],
+  ['ATTN', TX('m_attn'), 'p-alt', 'ATTN'], ['TSA', TX('m_tsa'), 'p-alt', 'TSA'], ['BIZJ', TX('m_bizj'), 'p-alt', 'BIZJ'], ['GRDM', TX('m_grdm'), 'p-nrg', 'GRDM'],
+  ['LEAG', TX('m_leag'), 'p-my', 'LEAG'], ['RPLY', TX('m_rply'), 'p-my', 'RPLY'],
   ['HELP', TX('m_help'), null, 'HELP']
 ];
 var Layout = (function(){
@@ -1885,7 +1889,7 @@ RENDER['p-ana'] = function(){ if (!$('ana-body').querySelector('table, .loading'
 
 /* ======================= W / PORT / ALRT ======================= */
 var My = (function(){
-  var st = {tab: 'W', w: [], p: [], alerts: [], server: false, synced: false, quotes: {}, timer: null, msg: ''};
+  var st = {tab: 'W', w: [], p: [], alerts: [], server: false, synced: false, quotes: {}, timer: null, msg: ''}, ext = {};
   var PAPER_START = 100000, paper = null;
   function paperLoad(){
     try { paper = JSON.parse(store('my_paper') || 'null') } catch(e){ paper = null }
@@ -1963,7 +1967,8 @@ var My = (function(){
       if (st.msg !== st.msgShown) { st.msgShown = st.msg; st.msgAt = Date.now() }
       if (Date.now() - st.msgAt < 8000) box.appendChild(el('div', 'err', st.msg)); else st.msg = st.msgShown = '';
     }
-    ({W: renderW, PORT: renderPort, ALRT: renderAlrt, PAPR: renderPaper})[st.tab](box);
+    var draw = ({W: renderW, PORT: renderPort, ALRT: renderAlrt, PAPR: renderPaper})[st.tab] || ext[st.tab];
+    if (draw) draw(box, api); else { st.tab = 'W'; renderW(box) }
     box.querySelectorAll('input[data-k]').forEach(function(i){ if (drafts[i.dataset.k] && !i.value) i.value = drafts[i.dataset.k]; if (i.dataset.k === focused) i.focus() });
     box.scrollTop = keep;
   }
@@ -2171,7 +2176,7 @@ var My = (function(){
       paperSave(); st.msg = ''; st.noDraft = true; render();
     }).catch(function(e){ st.msg = e.message || String(e); render() });
   }
-  return {open: open, addWatch: addWatch, render: render, sync: sync, state: st, paper: function(){ return paper }};
+  return {open: open, addWatch: addWatch, render: render, sync: sync, state: st, paper: function(){ return paper }, ext: ext};
 })();
 RENDER['p-my'] = function(){ My.render() };
 
@@ -2287,7 +2292,7 @@ window.FN = {
   downloadText: downloadText, tabs: tabs, setTab: setTab, visible: visible, COLORS: COLORS, RENDER: RENDER, Layout: Layout,
   history: history, heat: heat, h4: h4, kv: kv, openDes: openDes, openHP: openHP, openGc: openGc, des: des, DES_TABS: DES_TABS,
   MOEX_TABS: MOEX_TABS, GC_TABS: GC_TABS, gc: gc, svgBars: svgBars, drawLines: drawLines, redrawCanvases: redrawCanvases,
-  canvases: function(){ return canvases }, MON: MON, locName: locName, drawCurves: drawCurves, prevRate: prevRate, sinceRate: sinceRate
+  canvases: function(){ return canvases }, MON: MON, locName: locName, drawCurves: drawCurves, prevRate: prevRate, sinceRate: sinceRate, My: My
 };
 
 /* ======================= start ======================= */

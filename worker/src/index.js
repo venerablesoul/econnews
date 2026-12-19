@@ -8,6 +8,8 @@ import { isNewCallback, newCallback, newCommand, watchReminders } from "./botcmd
 import { L, aiSum, getLang, langButtons, langFromWord, newsField, norm, setLang, sourceName, t, tagName, tradeLabel, TRADE_TYPE } from "./i18n.js";
 import { checkAlerts, meApi } from "./user.js";
 import { geoProxy, getPerf, getSearch } from "./extra.js";
+import { finalize, leagueApi } from "./league.js";
+import { handleMcp, mcpKey } from "./mcp.js";
 
 const STOCKS = ["SPY", "QQQ", "DIA", "IWM", "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA"];
 
@@ -70,6 +72,24 @@ export default {
         if (req.method === "POST" && who && !who.owner && await overLimit(env.BOT_LIMIT, "me:" + who.id)) return tooMany();
         return cors(json(await meApi(req, env, who, norm(url.searchParams.get("lang"))), 200, { "Cache-Control": "no-store" }));
       }
+      if (url.pathname === "/api/league") {
+        const who = await whoIs(req, env);
+        if (req.method === "POST" && who && await overLimit(env.BOT_LIMIT, "lg:" + who.id)) return tooMany();
+        const lang = norm(url.searchParams.get("lang"));
+        const run = () => leagueApi(req, env, who, lang);
+        const res = req.method === "POST" && who ? await serial("lg:" + who.id, run) : await run();
+        return cors(json(res, 200, { "Cache-Control": "no-store" }));
+      }
+      if (url.pathname === "/api/mcpkey") {
+        const who = await whoIs(req, env);
+        if (!who || !who.owner) return cors(json({ ok: false, error: "owner only" }, 403, { "Cache-Control": "no-store" }));
+        const key = await mcpKey(env);
+        return cors(json(key ? { ok: true, key, url: url.origin + "/mcp", key_url: url.origin + "/mcp/" + key } : { ok: false, error: "off" }, 200, { "Cache-Control": "no-store" }));
+      }
+      if (url.pathname === "/mcp" || url.pathname.startsWith("/mcp/")) {
+        if (await overLimit(env.API_LIMIT, "mcp:" + clientIp(req))) return tooMany();
+        return await handleMcp(req, env, url);
+      }
       if (url.pathname === "/sync/live" && req.method === "POST") return await syncLive(req, env);
       if (url.pathname === "/subs" && req.method === "GET") return await subsList(req, env);
       if (url.pathname === "/subs/remove" && req.method === "POST") return await subsRemove(req, env);
@@ -88,8 +108,19 @@ export default {
       .catch((e) => console.log("reminders error", e && e.stack || e)));
     ctx.waitUntil(watchBot(env).then((r) => (r.down || r.back) && console.log("news bot", JSON.stringify(r)))
       .catch((e) => console.log("watchdog error", e && e.stack || e)));
+    ctx.waitUntil(finalize(env).then((r) => r.week && console.log("league", JSON.stringify(r)))
+      .catch((e) => console.log("league error", e && e.stack || e)));
   },
 };
+
+const LOCKS = new Map();
+export function serial(key, fn) {
+  const prev = LOCKS.get(key) || Promise.resolve();
+  const next = prev.catch(() => {}).then(fn);
+  const tail = next.catch(() => {}).then(() => { if (LOCKS.get(key) === tail) LOCKS.delete(key); });
+  LOCKS.set(key, tail);
+  return next;
+}
 
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------

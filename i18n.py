@@ -192,14 +192,16 @@ SOURCES_XL = {
 PARTS_RU = {"start message": "стартовое сообщение", "news": "новости", "reminders": "напоминания",
             "released data": "вышедшие данные", "morning digest": "утренний дайджест",
             "source alerts": "уведомления об источниках", "trades": "сделки", "chart": "картинка с графиками",
-            "evening digest": "вечерний дайджест"}
+            "evening digest": "вечерний дайджест", "pre-market brief": "утренний бриф по опционам",
+            "close note": "итог дня после закрытия", "contracts": "госконтракты"}
 PARTS_XL = {
     "zh": {"start message": "启动消息", "news": "新闻", "reminders": "提醒", "released data": "已公布数据",
            "morning digest": "早间摘要", "source alerts": "信息源通知", "trades": "交易", "chart": "行情图片",
-           "evening digest": "晚间摘要"},
+           "evening digest": "晚间摘要", "pre-market brief": "开盘前期权简报", "close note": "收盘总结", "contracts": "政府合同"},
     "ar": {"start message": "رسالة البدء", "news": "الأخبار", "reminders": "التذكيرات", "released data": "البيانات الصادرة",
            "morning digest": "الملخص الصباحي", "source alerts": "تنبيهات المصادر", "trades": "الصفقات",
-           "chart": "صورة الرسوم البيانية", "evening digest": "الملخص المسائي"},
+           "chart": "صورة الرسوم البيانية", "evening digest": "الملخص المسائي", "pre-market brief": "موجز الخيارات قبل الافتتاح",
+           "close note": "ملخص ما بعد الإغلاق", "contracts": "العقود الحكومية"},
 }
 
 
