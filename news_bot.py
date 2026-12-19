@@ -1488,6 +1488,25 @@ def run(dry=False):
             if failed("pre-market brief", e, before):
                 st["last_brief"] = today
 
+    st.setdefault("last_close", "")
+    if _env_on("CLOSE_NOTE", "yes"):
+        import close
+        et = close.et_of(now)
+        et_day = et.strftime("%Y-%m-%d")
+        if et.weekday() < 5 and 16 * 60 + 10 <= et.hour * 60 + et.minute < 19 * 60 and st["last_close"] != et_day:
+            before = tg.sent
+            try:
+                import ai
+                recent = [r for r in st["recent"] if level_of(r["score"]) != "low"]
+                translate_items(sorted(recent, key=lambda r: -r["score"])[:4])
+                make = close.build(now, quotes, recent, title_for, ai_note=ai.close_note if ai.enabled() else None)
+                if make:
+                    tg.send(make, silent=silent)
+                st["last_close"] = et_day
+            except Exception as e:
+                if failed("close note", e, before):
+                    st["last_close"] = et_day
+
     if alerts_on and st["initialized"]:
         lines = []
         if all_down:
@@ -1521,6 +1540,21 @@ def run(dry=False):
                 tg.send_multi(lambda lang: trades.messages(new_trades, lang=lang), silent=silent, button=False)
         except Exception as e:
             failed("trades", e, before)
+
+    if _env_on("GOVC_ALERTS", "yes"):
+        before = tg.sent
+        try:
+            import govc
+            with open(govc.OUT, encoding="utf-8") as f:
+                gdata = json.load(f)
+            items = govc.alerts(st, gdata, min_any=float(os.environ.get("GOVC_MIN", "500000000")),
+                                min_listed=float(os.environ.get("GOVC_MIN_LISTED", "100000000")))
+            if items:
+                tg.send_multi(lambda lang: govc.messages(items, lang=lang), silent=silent, button=False)
+        except FileNotFoundError:
+            pass
+        except Exception as e:
+            failed("contracts", e, before)
 
     chart_key = now_msk.strftime("%Y-%m-%d-%H")
     st.setdefault("charts_sent", [])
@@ -1615,7 +1649,10 @@ def update_extras(now, dry=False):
                        ("bigmac", "Big Mac index"), ("reserves", "FX reserves"), ("energy", "energy (EIA)"),
                        ("universe", "all markets"), ("ccrv", "commodity curves"), ("hivg", "volatility indices"),
                        ("oecd", "OECD leading indicators"), ("ddis", "Treasury debt"), ("wbi", "inflation-linked bonds"),
-                       ("emi", "market indicators")):
+                       ("emi", "market indicators"), ("govc", "government contracts (USAspending)"),
+                       ("cot", "positioning (CFTC)"), ("pred", "prediction markets"), ("grid", "power grid (EIA)"),
+                       ("jets", "business jets (adsb.lol)"), ("shortvol", "short volume (FINRA)"),
+                       ("attention", "attention (Wikipedia)"), ("tsa", "air travel (TSA)"), ("replay", "S&P 500 history for RPLY")):
         try:
             n = __import__(mod).build(now)
             if n:
@@ -1662,7 +1699,9 @@ DATA_PATHS = ("state.json", "docs/data.json", "docs/stocks.json", "docs/rates.js
               "docs/auctions.json", "docs/gex", "docs/ships.json", "docs/chokepoints.json", "docs/ships_world.json",
               "docs/ais_kinds.json", "docs/portwatch.json", "docs/pw_ports.json", "docs/sat.json", "docs/sat", "docs/base",
               "docs/bigmac.json", "docs/reserves.json", "docs/energy.json", "docs/universe", "docs/perf.json",
-              "docs/ccrv.json", "docs/hivg.json", "docs/oecd.json", "docs/ddis.json", "docs/wbi.json", "docs/emi.json")
+              "docs/ccrv.json", "docs/hivg.json", "docs/oecd.json", "docs/ddis.json", "docs/wbi.json", "docs/emi.json",
+              "docs/govc.json", "docs/cot.json", "docs/pred.json", "docs/grid.json", "docs/jets.json", "docs/shortvol.json",
+              "docs/shortvol_hist.json", "docs/attention.json", "docs/tsa.json", "docs/replay.json")
 DATA_BRANCH = "gh-pages"
 SITE_PATHS = ("docs", "state.json")
 _published = {}
@@ -1992,7 +2031,7 @@ def selfcheck():
             env = {"TELEGRAM_BOT_TOKEN": "1:SELFCHECK", "TELEGRAM_CHAT_ID": "100", "PAGES_URL": "https://example.invalid/",
                    "STATE_FILE": os.path.join(d, "state.json"), "PAGE_DATA": os.path.join(d, "docs", "data.json"),
                    "DIGEST_HOUR": "0", "MORNING_HOUR": "-1", "BRIEF_HOUR": "-1", "CALENDAR": "no", "TRADES": "no", "ANTHROPIC_API_KEY": "",
-                   "FRED_API_KEY": "", "QUIET_HOURS": "0-0", "MARKET": "no"}
+                   "FRED_API_KEY": "", "QUIET_HOURS": "0-0", "MARKET": "no", "GOVC_ALERTS": "no", "CLOSE_NOTE": "no"}
             try:
                 with mock.patch.dict(os.environ, env), \
                         mock.patch.object(nb, "collect", side_effect=lambda now: (batches.pop(0), {})), \

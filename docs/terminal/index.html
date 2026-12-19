@@ -88,6 +88,7 @@ html:lang(ar) :is(p,li,div,.help td,.news a,.lang-menu button){unicode-bidi:plai
 html:lang(ar) :is(h3,h4){unicode-bidi:plaintext;text-align:left}
 html:lang(ar) :is(td.nm small,.sec small){unicode-bidi:plaintext}
 html:lang(ar) .sec small b{margin:0 0 0 8px}
+html:lang(ar) .stat b{unicode-bidi:isolate;direction:ltr}
 .lang-wrap{position:relative;flex:none}
 .lang-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:150px;background:var(--raise);border:1px solid var(--line2);border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.45);padding:4px 0}
 .lang-menu[hidden]{display:none}
@@ -706,7 +707,7 @@ nav.tabs{display:none}
 
   <section class="panel" id="p-my">
     <div class="ph"><span class="code" id="my-code">W</span><span class="ttl" data-i18n="p_my">MY</span><span class="sub" id="my-sub"></span></div>
-    <div class="ptabs" id="my-tabs"><button data-t="W" data-i18n="w_tab" class="on">W · WATCHLIST</button><button data-t="PORT" data-i18n="port_tab">PORT · PORTFOLIO</button><button data-t="PAPR" data-i18n="papr_tab">PAPR · PRACTICE</button><button data-t="ALRT" data-i18n="alrt_tab">ALRT · ALERTS</button><span class="sp"></span></div>
+    <div class="ptabs" id="my-tabs"><button data-t="W" data-i18n="w_tab" class="on">W · WATCHLIST</button><button data-t="PORT" data-i18n="port_tab">PORT · PORTFOLIO</button><button data-t="PAPR" data-i18n="papr_tab">PAPR · PRACTICE</button><button data-t="ALRT" data-i18n="alrt_tab">ALRT · ALERTS</button><button data-t="LEAG" data-i18n="leag_tab">LEAG · LEAGUE</button><button data-t="RPLY" data-i18n="rply_tab">RPLY · REPLAY</button><span class="sp"></span></div>
     <div class="pb" id="my-body"></div>
   </section>
 
@@ -718,7 +719,7 @@ nav.tabs{display:none}
 
   <section class="panel" id="p-nrg">
     <div class="ph"><span class="code" id="nrg-code">NRG</span><span class="ttl" data-i18n="p_nrg">MACRO &amp; ENERGY</span><span class="sub" id="nrg-sub"></span></div>
-    <div class="ptabs" id="nrg-tabs"><button data-t="NRG" class="on" data-i18n="nrg_tab">NRG · OIL</button><button data-t="NGAS" data-i18n="ngas_tab">NGAS · GAS</button><button data-t="IFMO" data-i18n="ifmo_tab">IFMO · INFLATION</button><button data-t="WIRA" data-i18n="wira_tab">WIRA · RESERVES</button><span class="sp"></span></div>
+    <div class="ptabs" id="nrg-tabs"><button data-t="NRG" class="on" data-i18n="nrg_tab">NRG · OIL</button><button data-t="NGAS" data-i18n="ngas_tab">NGAS · GAS</button><button data-t="IFMO" data-i18n="ifmo_tab">IFMO · INFLATION</button><button data-t="WIRA" data-i18n="wira_tab">WIRA · RESERVES</button><button data-t="GRDM" data-i18n="grdm_tab">GRDM · POWER GRID</button><span class="sp"></span></div>
     <div class="pb" id="nrg-body"></div>
   </section>
 
@@ -738,6 +739,12 @@ nav.tabs{display:none}
     <div class="ph"><span class="code" id="fi-code">FWCV</span><span class="ttl" data-i18n="p_fi">FIXED INCOME & FORWARDS</span><span class="sub" id="fi-sub"></span></div>
     <div class="ptabs" id="fi-tabs"><button data-t="FWCV" class="on" data-i18n="fwcv_tab">FWCV · FORWARD RATES</button><button data-t="WBI" data-i18n="wbi_tab">WBI · INFLATION-LINKED</button><button data-t="DDIS" data-i18n="ddis_tab">DDIS · US DEBT</button><button data-t="FRD" data-i18n="frd_tab">FRD · FX FORWARDS</button><button data-t="CCRV" data-i18n="ccrv_tab">CCRV · COMMODITY CURVES</button><span class="sp"></span></div>
     <div class="pb" id="fi-body"></div>
+  </section>
+
+  <section class="panel" id="p-alt">
+    <div class="ph"><span class="code" id="alt-code">GOVC</span><span class="ttl" data-i18n="p_alt">ALTERNATIVE DATA</span><span class="sub" id="alt-sub"></span></div>
+    <div class="ptabs" id="alt-tabs"><button data-t="GOVC" class="on" data-i18n="govc_tab">GOVC · CONTRACTS</button><button data-t="PRED" data-i18n="pred_tab">PRED · ODDS</button><button data-t="COT" data-i18n="cot_tab">COT · POSITIONING</button><button data-t="SHRT" data-i18n="shrt_tab">SHRT · SHORT VOLUME</button><button data-t="ATTN" data-i18n="attn_tab">ATTN · ATTENTION</button><button data-t="TSA" data-i18n="tsa_tab">TSA · AIR TRAVEL</button><button data-t="BIZJ" data-i18n="bizj_tab">BIZJ · BUSINESS JETS</button><span class="sp"></span></div>
+    <div class="pb" id="alt-body"></div>
   </section>
 
   <section class="panel" id="p-wld">
@@ -793,6 +800,11 @@ nav.tabs{display:none}
       <div class="field"><input id="k-pass" type="password" data-i18n-ph="pass_ph" placeholder="owner password" autocomplete="current-password" spellcheck="false"><button class="btn solid" id="k-login" data-i18n="login">Log in</button></div>
       <div class="field"><button class="btn" id="k-logout" data-i18n="logout">Log out</button></div>
       <div class="msg" id="k-msg"></div>
+      <div id="k-mcp" hidden>
+        <p style="margin-top:14px;color:var(--text)"><b>MCP</b> · <span data-i18n="mcp_l"></span></p>
+        <div class="field"><input id="k-mcp-url" readonly spellcheck="false"><button class="btn" id="k-mcp-cu" data-i18n="copy">COPY</button></div>
+        <div class="field"><input id="k-mcp-key" type="password" readonly spellcheck="false"><button class="btn" id="k-mcp-show" data-i18n="show">SHOW</button><button class="btn" id="k-mcp-ck" data-i18n="copy">COPY</button></div>
+      </div>
     </div>
   </div>
 </div>
@@ -1667,7 +1679,24 @@ function tierText(){
   if (tgInit()) return TX('tier_tg');
   return TX('tier_free');
 }
-function openSettings(){ $('k-pass').value = ''; $('k-msg').textContent = ''; $('k-tier').textContent = tierText(); openOverlay('ov-set') }
+function mcpBox(){
+  var box = $('k-mcp'), own = apiTier === 'owner' && !!API;
+  box.hidden = !own;
+  if (!own || box.dataset.ok) return;
+  wjson('/api/mcpkey', {headers: authHeaders(), timeout: 8000}).then(function(d){
+    if (!d || !d.ok) { box.hidden = true; return }
+    box.dataset.ok = '1'; $('k-mcp-url').value = d.url; $('k-mcp-key').value = d.key;
+  }, function(){ box.hidden = true });
+}
+function copyField(id, btn){
+  var v = $(id).value; if (!v) return;
+  var done = function(){ btn.textContent = TX('copied'); setTimeout(function(){ btn.textContent = TX('copy') }, 1500) };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, function(){});
+}
+$('k-mcp-cu').onclick = function(){ copyField('k-mcp-url', this) };
+$('k-mcp-ck').onclick = function(){ copyField('k-mcp-key', this) };
+$('k-mcp-show').onclick = function(){ var k = $('k-mcp-key'); k.type = k.type === 'password' ? 'text' : 'password' };
+function openSettings(){ $('k-pass').value = ''; $('k-msg').textContent = ''; $('k-tier').textContent = tierText(); mcpBox(); openOverlay('ov-set') }
 $('b-set').onclick = openSettings;
 $('k-login').onclick = function(){
   var p = $('k-pass').value.trim(), m = $('k-msg');
@@ -1681,13 +1710,14 @@ $('k-login').onclick = function(){
     if (d.tier !== 'owner') { m.style.color = 'var(--down)'; m.textContent = TX('wrong_pass'); return }
     $('k-pass').value = ''; apiTier = 'owner'; apiPaid = !!d.paid; apiErr = false; apiRefresh = d.refresh || apiRefresh;
     apiGen++; apiFails = 0; apiOkAt = Date.now();
-    applyQuotes(d); updStatus(); $('k-tier').textContent = tierText();
+    applyQuotes(d); updStatus(); $('k-tier').textContent = tierText(); mcpBox();
     m.style.color = 'var(--up)'; m.textContent = TX('signed_in');
     apiLoop();
   }).catch(function(e){ m.style.color = 'var(--down)'; m.textContent = e && e.wrong ? TX('wrong_pass') : TX('no_answer') + e.message });
 };
 $('k-logout').onclick = function(){
   store('owner_pass', null); store('owner_token', null); $('k-msg').style.color = 'var(--muted)';
+  var mb = $('k-mcp'); mb.hidden = true; delete mb.dataset.ok; $('k-mcp-url').value = ''; $('k-mcp-key').value = '';
   $('k-msg').textContent = TX(tgInit() ? 'pass_removed' : 'logged_out');
   Object.keys(Q).forEach(function(k){ if (Q[k].src === 'eod') Q[k].src = 'free' });
   apiGen++; loadData(); apiLoop();
@@ -1774,5 +1804,7 @@ window.TERM = {
 <script src="plus.js"></script>
 <script src="mkts.js"></script>
 <script src="world.js"></script>
+<script src="alt.js"></script>
+<script src="replay.js"></script>
 </body>
 </html>

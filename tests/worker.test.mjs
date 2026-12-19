@@ -1458,5 +1458,317 @@ await test("memory: the in-memory cache has a ceiling", async () => {
   assert.equal(await cached("t:" + (MEMO_MAX + 49), 600, async () => -1), MEMO_MAX + 49, "the newest stay");
 });
 
+await test("alternative data: every new command answers in every language, with data and no hints", async () => {
+  const hint = /(^|[\s(«:：])\/[a-z]{2,}/m;
+  const ids = { en: 9101, ru: 9102, zh: 9103, ar: 9104 };
+  const cmds = ["/contracts", "/contracts lockheed", "/contracts LMT", "/contracts zzzqqq", "/odds", "/cot", "/cot GC", "/cot gold", "/cot XYZXYZ",
+    "/grid", "/jets", "/shrt", "/shrt AAPL", "/shrt ZZZZQ", "/attn", "/tsa", "/league"];
+  for (const [lang, id] of Object.entries(ids)) {
+    await msg("/lang " + lang, id);
+    for (const c of cmds) {
+      const out = await msg(c, id);
+      const text = texts(out);
+      assert.ok(text.length > 0, lang + " " + c + " answers");
+      assert.ok(!/undefined|NaN|\[object/.test(text), lang + " " + c + " → " + text);
+      assert.ok(!hint.test(text), lang + " " + c + " → " + text);
+    }
+  }
+  const en = async (c) => texts(await msg(c, ids.en));
+  let s = await en("/contracts");
+  assert.match(s, /US government contracts/);
+  assert.match(s, /Obligated: <b>\$[\d.]+[MB]<\/b> · actions: \d+/);
+  s = await en("/contracts csi aviation");
+  assert.match(s, /CSI AVIATION, INC\.<\/b> — <b>\$1\.1B<\/b>/);
+  assert.match(s, /7 Dec/);
+  s = await en("/contracts LMT");
+  assert.match(s, /<code>LMT<\/code>/);
+  assert.match(await en("/contracts zzzqqq"), /No contract actions found/);
+  s = await en("/odds");
+  assert.match(s, /Fed decision in Jan 2027\?<\/b> · Kalshi\nHold <b>75%<\/b> \(\+4\)/);
+  assert.match(s, /Polymarket/);
+  s = await en("/cot");
+  assert.match(s, /as of 15 Dec 2026/);
+  assert.match(s, /^Gold: <b>[+−]?[\d,]+<\/b> \([+−]?[\d,]+\) · \d+%$/m);
+  s = await en("/cot gold");
+  assert.match(s, /📋 <b>Gold<\/b> · 15 Dec 2026/);
+  assert.match(s, /Managed money net/);
+  assert.match(await en("/cot ES"), /Leveraged funds net/);
+  assert.match(await en("/cot XYZXYZ"), /Unknown market\. Available: ES NQ/);
+  s = await en("/grid");
+  assert.match(s, /Now \(18 Dec 22:00 UTC\): <b>\d+ GW<\/b>/);
+  assert.match(s, /a week ago: \d+ GW \([+−]\d+\.\d%\)/);
+  assert.match(s, /Generation by source<\/b>\nGas \d+%/);
+  s = await en("/jets");
+  assert.match(s, /within 10 nm, below 10,000 ft/);
+  assert.match(s, /^White Plains \(New York\): <b>\d+<\/b> · average [\d.]+$/m);
+  assert.match(s, /^Washington Dulles: <b>\d+<\/b>/m, "no city twice");
+  s = await en("/shrt AAPL");
+  assert.match(s, /AAPL<\/b>: short share of off-exchange volume \(FINRA\) · 18 Dec 2026/);
+  assert.match(s, /Today: <b>\d+\.\d%<\/b> · 20-day average: \d+\.\d%/);
+  assert.match(await en("/shrt ZZZZQ"), /ZZZZQ: not in today's FINRA file/);
+  s = await en("/attn");
+  assert.match(s, /^(Recession|Layoff|Tariff|Bank run): <b>[\d,]+<\/b> · \d+\.\d× usual$/m);
+  s = await en("/tsa");
+  assert.match(s, /17 Dec: <b>[\d,]+<\/b> screened · vs the same weekday a year ago: [+−]\d+\.\d%/);
+  assert.match(s, /Since 1 January: [\d.]+[MB] \([+−]\d+\.\d% year on year\)/);
+  assert.match(await en("/league"), /No players this week yet/);
+  assert.match(texts(await msg("/cot gold", ids.ru)), /📋 <b>Золото<\/b> · 15\.12\.2026/);
+  assert.match(texts(await msg("/grid", ids.zh)), /吉瓦/);
+  assert.match(texts(await msg("/attn", ids.ar)), /× المعتاد/);
+  for (const [lang, id] of Object.entries(ids)) {
+    const h = texts(await msg("/help", id));
+    for (const c of ["/contracts", "/odds", "/cot", "/shrt", "/grid", "/jets", "/attn", "/tsa", "/league"]) assert.ok(h.includes(c), lang + " help lists " + c);
+  }
+  await msg("/lang en", ids.ru); await msg("/lang en", ids.zh); await msg("/lang en", ids.ar);
+});
+
+await test("alternative data: a terminal button and no crash when a file is missing", async () => {
+  const out = await msg("/cot GC", 9105);
+  const m = out.find((x) => x.reply_markup);
+  assert.ok(m, "has a button");
+  const b = m.reply_markup.inline_keyboard[0][0];
+  assert.match(b.web_app.url, /terminal\/\?cmd=COT%20GC/);
+  flags.noAltPages = true;
+  try {
+    clearMemo();
+    for (const c of ["/contracts", "/odds", "/cot", "/grid", "/jets", "/shrt", "/attn", "/tsa"]) assert.equal(texts(await msg(c, 9105)), "No data yet.", c);
+  } finally { flags.noAltPages = false; }
+});
+
+await test("league: weeks run Monday to the Friday close in New York", async () => {
+  const { weekOf, usOpen, cleanNick, parseAmount } = await import("../worker/src/league.js");
+  const at = (s) => Date.parse(s);
+  assert.deepEqual(weekOf(at("2026-12-16T15:00:00Z")), { id: "2026-12-14", start: "2026-12-14", end: "2026-12-18" });
+  assert.equal(weekOf(at("2026-12-18T20:59:00Z")).id, "2026-12-14", "Friday 15:59 ET");
+  assert.equal(weekOf(at("2026-12-18T21:00:00Z")).id, "2026-12-21", "Friday 16:00 ET starts the next week");
+  assert.equal(weekOf(at("2026-12-20T12:00:00Z")).id, "2026-12-21", "Sunday");
+  assert.equal(weekOf(at("2026-12-21T04:59:00Z")).id, "2026-12-21", "Sunday night in New York");
+  assert.equal(weekOf(at("2026-07-10T19:59:00Z")).id, "2026-07-06", "summer time: Friday 15:59 EDT");
+  assert.equal(weekOf(at("2026-07-10T20:00:00Z")).id, "2026-07-13", "summer time: Friday 16:00 EDT");
+  assert.equal(usOpen(at("2026-12-16T14:29:00Z")), false);
+  assert.equal(usOpen(at("2026-12-16T14:30:00Z")), true);
+  assert.equal(usOpen(at("2026-12-16T20:59:00Z")), true);
+  assert.equal(usOpen(at("2026-12-16T21:00:00Z")), false);
+  assert.equal(usOpen(at("2026-12-19T15:00:00Z")), false, "Saturday");
+  assert.equal(cleanNick("  Анна  Б "), "Анна Б");
+  assert.equal(cleanNick("<b>x</b>"), null);
+  assert.equal(cleanNick("a"), null);
+  assert.equal(cleanNick("x".repeat(21)), null);
+  assert.deepEqual(parseAmount("$5000"), { n: 5000, usd: true });
+  assert.deepEqual(parseAmount("2,5"), { n: 2.5, usd: false });
+  assert.equal(parseAmount("-3"), null);
+  assert.equal(parseAmount("1e9"), null);
+  assert.equal(parseAmount("abc"), null);
+});
+
+await test("league: join, trade at server prices, limits, standings, the bot table, weekly results and the season", async () => {
+  const { leagueApi, finalize, standings, START } = await import("../worker/src/league.js");
+  const e = freshEnv();
+  const open = 1792008000 * 1000 - 600e3;
+  const who = (id) => ({ id: String(id), owner: false });
+  const post = (id, body, lang = "en", now = open) => leagueApi(new Request("https://w.test/api/league", { method: "POST", body: JSON.stringify(body) }), e, who(id), lang, now);
+  const get = (id, lang = "en", now = open) => leagueApi(new Request("https://w.test/api/league"), e, who(id), lang, now);
+  let d = await leagueApi(new Request("https://w.test/api/league"), e, null, "ru", open);
+  assert.deepEqual(d, { ok: false, error: "Откройте терминал из Telegram-бота." });
+  d = await get(1);
+  assert.equal(d.ok, true);
+  assert.equal(d.me.joined, false);
+  assert.deepEqual(d.week, { id: "2026-10-12", start: "2026-10-12", end: "2026-10-16" });
+  assert.equal((await post(1, { op: "join", nick: "x" })).error, "Nickname: 2–20 letters, digits, spaces, dots, dashes or underscores.");
+  d = await post(1, { op: "join", nick: "Alice" });
+  assert.equal(d.me.joined, true);
+  assert.equal(d.me.cash, START);
+  assert.equal((await post(2, { op: "join", nick: "alice" }, "zh")).error, "这个昵称已被占用。");
+  await post(2, { op: "join", nick: "Bob" });
+  assert.equal((await post(3, { op: "trade", s: "AAPL", amt: "1" })).error, "Join the league first.");
+  d = await post(1, { op: "trade", s: "AAPL", amt: "10", side: 1, px: 1 });
+  assert.equal(d.ok, true);
+  const aapl = d.me.pos.find((p) => p.s === "AAPL");
+  assert.equal(aapl.q, 10);
+  assert.equal(aapl.c, 342.96, "the server price, not one from the client");
+  assert.equal(d.me.cash, START - 3429.6);
+  d = await post(1, { op: "trade", s: "BTC", amt: "$8180.05", side: 1 });
+  assert.equal(d.me.pos.find((p) => p.s === "BTC").q, 0.1);
+  assert.equal((await post(1, { op: "trade", s: "AAPL", amt: "11", side: -1 })).error, "You hold only 10.");
+  assert.equal((await post(1, { op: "trade", s: "AAPL", amt: "1000", side: 1 })).error, "Not enough cash: $88390.35 free.");
+  assert.equal((await post(1, { op: "trade", s: "MOEX:SBER", amt: "1" })).error, "The league trades US stocks and crypto only.");
+  assert.equal((await post(1, { op: "trade", s: "AAPL", amt: "1" }, "ru", open + 3 * 3600e3)).error, "AAPL: рынок США закрыт, торговать не по чему.");
+  assert.equal((await post(1, { op: "trade", s: "AAPL", amt: "0.0001" })).error, "The trade is too small.");
+  d = await post(1, { op: "trade", s: "AAPL", amt: "4", side: -1 });
+  assert.equal(d.me.pos.find((p) => p.s === "AAPL").q, 6);
+  assert.equal(d.me.trades, 3);
+  assert.equal(d.players, 2);
+  assert.deepEqual(d.table.map((x) => x.nick), ["Bob", "Alice"], "the same money: fewer trades ranks higher");
+  const al = d.table[1];
+  assert.equal(al.me, true);
+  assert.equal(al.top, "BTC");
+  assert.equal(al.trades, 3);
+  assert.ok(Math.abs(al.eq - START) < 0.01, "valued at the same prices it bought at");
+  assert.equal(d.me.rank, 2);
+  assert.ok(!JSON.stringify(d.table).includes('"id"'), "no Telegram ids in the table");
+  const rows = await standings(e, "2026-10-12", true);
+  assert.deepEqual(rows.map((r) => r.nick), ["Bob", "Alice"]);
+  assert.equal((await finalize(e, open)).done, undefined);
+  assert.equal(await e.SUBS.get("lgw:2026-10-05") !== null, true, "the empty week before is closed too");
+  const after = Date.parse("2026-10-16T20:30:00Z");
+  const r = await finalize(e, after);
+  assert.deepEqual(r, { week: "2026-10-12", n: 2 });
+  assert.deepEqual(await finalize(e, after + 120e3), { done: true }, "only once");
+  const season = JSON.parse(await e.SUBS.get("lgs"));
+  assert.equal(season["1"].pts + season["2"].pts, 25 + 18);
+  d = await get(1, "en", after + 3600e3);
+  assert.equal(d.week.id, "2026-10-19");
+  assert.equal(d.me.joined, false);
+  assert.equal(d.me.nick, "Alice", "the nickname is remembered");
+  assert.equal(d.me.past.length, 1);
+  assert.equal(d.me.past[0].n, 2);
+  assert.equal(d.season.length, 2);
+  assert.ok(!JSON.stringify(d.season).includes('"id"'));
+  assert.equal(d.season.filter((x) => x.me).length, 1);
+});
+
+await test("league: live prices go to the largest holdings first, the rest use the last trade price", async () => {
+  const { biggest, valueOf, MAX_LIVE } = await import("../worker/src/league.js");
+  const accts = [{ pos: { AAA: { q: 1, c: 10, lp: 12 }, BBB: { q: 100, c: 5 } } }, { pos: { AAA: { q: 1000, c: 10 }, CCC: { q: 1, c: 1 } } }];
+  assert.deepEqual(biggest(accts), ["AAA", "BBB", "CCC"]);
+  assert.ok(MAX_LIVE <= 40, "stays well under the Finnhub limit of 60 calls a minute");
+  const v = valueOf({ cash: 0, pos: { AAA: { q: 2, c: 10, lp: 12 }, BBB: { q: 1, c: 5 } } }, { BBB: { px: 6, ch: 1 } });
+  assert.equal(v.eq, 2 * 12 + 6);
+  assert.deepEqual(v.pos.map((p) => [p.s, p.px, p.ch]), [["AAA", 12, null], ["BBB", 6, 1]]);
+});
+
+await test("league: the HTTP route, the trade rate limit and the bot table", async () => {
+  const H = { "X-Owner-Key": PW, "Content-Type": "application/json" };
+  let r = await api("/api/league?lang=ru");
+  assert.equal(r.json.error, "Откройте терминал из Telegram-бота.");
+  r = await api("/api/league", H, "POST", { op: "join", nick: "Owner" });
+  assert.equal(r.json.ok, true);
+  assert.equal(r.json.me.nick, "Owner");
+  assert.equal(r.headers.get("Cache-Control"), "no-store");
+  const out = await msg("/league", Number(OWNER));
+  assert.match(texts(out), /1\. <b>Owner<\/b> — \$100,000 \(0\.00%\)/);
+  const { serial } = await import("../worker/src/index.js");
+  const order = [];
+  await Promise.all([1, 2, 3].map((i) => serial("k", async () => { order.push("s" + i); await new Promise((res) => setTimeout(res, 5)); order.push("e" + i); })));
+  assert.deepEqual(order, ["s1", "e1", "s2", "e2", "s3", "e3"], "trades of one player run one after another");
+});
+
+await test("MCP: owner key, auth, origin, protocol and every tool", async () => {
+  const { mcpKey, TOOLS, VERSIONS } = await import("../worker/src/mcp.js");
+  const key = await mcpKey(env);
+  assert.match(key, /^[0-9a-f]{40}$/);
+  assert.equal(key, await mcpKey(env), "stable");
+  assert.equal(await mcpKey({ ...env, MCP: "off" }), null);
+  assert.equal(await mcpKey({ ...env, MCP_KEY: "k".repeat(30) }), "k".repeat(30));
+  let r = await api("/api/mcpkey");
+  assert.equal(r.status, 403);
+  r = await api("/api/mcpkey", { "X-Owner-Key": PW });
+  assert.equal(r.json.key, key);
+  assert.equal(r.json.url, "https://w.test/mcp");
+  assert.equal(r.json.key_url, "https://w.test/mcp/" + key);
+  const rpc = async (body, headers = {}, path = "/mcp", method = "POST") => {
+    const res = await worker.fetch(new Request("https://w.test" + path, { method, headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body) }), env, ctx);
+    const text = await res.text();
+    return { status: res.status, headers: res.headers, json: text ? JSON.parse(text) : null };
+  };
+  const auth = { Authorization: "Bearer " + key };
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "ping" })).status, 401);
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "ping" }, { Authorization: "Bearer " + "0".repeat(40) })).status, 401);
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "ping" }, { ...auth, Origin: "https://evil.test" })).status, 403);
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "ping" }, { ...auth, Origin: "https://pages.test" })).status, 200, "the terminal's own origin");
+  assert.equal((await rpc(undefined, auth, "/mcp", "GET")).status, 405);
+  assert.equal((await rpc({ jsonrpc: "2.0", id: 1, method: "ping" }, { ...auth, "MCP-Protocol-Version": "1999-01-01" })).status, 400);
+  assert.equal((await rpc([{ jsonrpc: "2.0", id: 1, method: "ping" }], auth)).status, 400, "no batches");
+  r = await rpc({ jsonrpc: "2.0", id: 7, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } }, auth);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("Content-Type"), "application/json");
+  assert.equal(r.json.id, 7);
+  assert.equal(r.json.result.protocolVersion, "2025-06-18");
+  assert.deepEqual(r.json.result.capabilities, { tools: { listChanged: false } });
+  assert.equal(r.json.result.serverInfo.name, "econnews");
+  r = await rpc({ jsonrpc: "2.0", id: 8, method: "initialize", params: { protocolVersion: "2030-01-01" } }, auth);
+  assert.equal(r.json.result.protocolVersion, VERSIONS[0]);
+  r = await rpc({ jsonrpc: "2.0", method: "notifications/initialized" }, auth);
+  assert.equal(r.status, 202);
+  assert.equal(r.json, null);
+  r = await rpc({ jsonrpc: "2.0", id: 9, method: "ping" }, { Authorization: "" }, "/mcp/" + key);
+  assert.deepEqual(r.json, { jsonrpc: "2.0", id: 9, result: {} }, "the key in the address works too");
+  r = await rpc({ jsonrpc: "2.0", id: 10, method: "tools/list" }, auth);
+  assert.equal(r.json.result.tools.length, TOOLS.length);
+  for (const t of r.json.result.tools) {
+    assert.match(t.name, /^[a-z_]+$/);
+    assert.equal(t.inputSchema.type, "object");
+    assert.ok(t.description.length > 20, t.name);
+  }
+  assert.deepEqual((await rpc({ jsonrpc: "2.0", id: 11, method: "nope" }, auth)).json.error.code, -32601);
+  assert.deepEqual((await rpc({ jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "nope" } }, auth)).json.error.code, -32602);
+  const call = async (name, args = {}) => {
+    const x = await rpc({ jsonrpc: "2.0", id: name, method: "tools/call", params: { name, arguments: args } }, auth);
+    assert.equal(x.status, 200, name);
+    return x.json.result;
+  };
+  const ok = async (name, args) => {
+    const res = await call(name, args);
+    assert.equal(res.isError, false, name + ": " + JSON.stringify(res.content));
+    assert.deepEqual(JSON.parse(res.content[0].text), res.structuredContent, name);
+    return res.structuredContent;
+  };
+  let x = await ok("news", { limit: 1 });
+  assert.equal(x.items.length, 1);
+  assert.ok(x.items[0].title && x.items[0].time, JSON.stringify(x.items[0]));
+  x = await ok("news", { q: "zzzz-nothing" });
+  assert.deepEqual(x.items, []);
+  x = await ok("quotes", { symbols: ["AAPL", "BTC"] });
+  assert.equal(x.quotes.AAPL.px, 342.96);
+  assert.equal(x.quotes.BTC.px, 81800.5);
+  assert.equal((await call("quotes", {})).isError, true);
+  x = await ok("company", { symbol: "AAPL", parts: ["des"] });
+  assert.ok(JSON.stringify(x).includes("Apple"));
+  x = await ok("history", { symbol: "BTC", range: "1y" });
+  assert.ok(x.points.length > 10);
+  await ok("calendar");
+  x = await ok("rates");
+  assert.equal(x.central_banks[0].name, "Federal Reserve");
+  x = await ok("gov_contracts", { q: "csi" });
+  assert.equal(x.actions[0].amount, 1070000000);
+  assert.equal(x.actions[0].url, "https://www.usaspending.gov/award/CONT_AWD_70CDCR26FR0000017_7012_-NONE-_-NONE-");
+  x = await ok("gov_contracts", { days: 3, limit: 5 });
+  assert.ok(x.actions.every((a) => a.date >= "2026-12-16"));
+  assert.ok(x.actions.length <= 5);
+  x = await ok("prediction_markets", { category: "fed" });
+  assert.ok(x.events.length && x.events.every((ev) => ev.category === "fed"));
+  x = await ok("cot");
+  assert.equal(x.markets.length, 42);
+  x = await ok("cot", { market: "gold", weeks: 4 });
+  assert.equal(x.market, "GC");
+  assert.equal(x.history.length, 4);
+  assert.equal((await call("cot", { market: "nothing-here" })).isError, true);
+  x = await ok("power_grid");
+  assert.ok(x.demand > 100000 && x.generation.length > 3 && x.regions.length === 13);
+  x = await ok("business_jets");
+  assert.equal(x.airfields.length, 16);
+  assert.ok(!JSON.stringify(x).match(/N\d{2,5}[A-Z]{0,2}"/), "no registrations");
+  x = await ok("short_volume", { symbol: "aapl" });
+  assert.equal(x.symbol, "AAPL");
+  assert.equal(x.history.length, 30);
+  x = await ok("short_volume");
+  assert.ok(x.rows.length > 5);
+  x = await ok("attention");
+  assert.equal(x.topics.length, 32);
+  x = await ok("air_travel");
+  assert.equal(x.date, "2026-12-17");
+  assert.equal(x.last_14_days.length, 14);
+  x = await ok("league");
+  assert.ok(Array.isArray(x.table));
+  flags.noAltPages = true;
+  try {
+    clearMemo();
+    const res = await call("cot");
+    assert.equal(res.isError, true);
+    assert.match(res.content[0].text, /not available yet/);
+  } finally { flags.noAltPages = false; }
+});
+
 if (process.exitCode) console.log(`\nWORKER TESTS FAILED (passed ${passed})`);
 else console.log(`\nWORKER TESTS PASSED (${passed})`);

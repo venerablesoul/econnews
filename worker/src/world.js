@@ -1,6 +1,7 @@
 import { esc, pageJSON, send } from "./lib.js";
 import { L } from "./i18n.js";
 import { terminalBtn } from "./botcmd.js";
+import { altCommand } from "./alt.js";
 
 const kb = (rows) => ({ inline_keyboard: rows.map((r) => r.filter(Boolean)).filter((r) => r.length) });
 const btn = (env, chat, cmd, label) => kb([[terminalBtn(env, chat, cmd, L(chat.lang).t("btn_terminal_fn", label || cmd.split(" ")[0]))]]);
@@ -285,6 +286,6 @@ export function worldCommand(cmd, args) {
     case "wbi": case "tips": case "linkers": return (env, chat) => cmdWbi(env, chat);
     case "cbq": case "country": case "страна": return (env, chat) => cmdCbq(env, chat, args);
     case "emi": case "breadth": return (env, chat) => cmdEmi(env, chat);
-    default: return null;
+    default: return altCommand(cmd, args);
   }
 }

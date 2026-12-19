@@ -130,9 +130,10 @@ var LAYERS = {
   ships: {grp: 'mkt', color: '#ffe066', src: 'Digitraffic AIS', ttl: 180, load: loadShips},
   tankers: {grp: 'mkt', color: '#ff9f40', src: 'aisstream.io', ttl: 600, load: loadTankers},
   world: {grp: 'mkt', color: '#5ab0ff', src: 'aisstream.io', ttl: 600, load: loadWorldShips},
-  wx: {grp: 'wx', color: '#f2cc60', src: 'Open-Meteo', ttl: 1800, load: loadWeather}
+  wx: {grp: 'wx', color: '#f2cc60', src: 'Open-Meteo', ttl: 1800, load: loadWeather},
+  jets: {grp: 'mkt', color: '#e0b23c', src: 'adsb.lol', ttl: 900, load: loadJets}
 };
-var ORDER = ['plants', 'fact', 'ports', 'oilst', 'refin', 'lng', 'gas', 'ships', 'world', 'tankers', 'wx', 'alerts', 'fires', 'volc', 'quakes', 'choke', 'storms', 'exch'];
+var ORDER = ['plants', 'fact', 'ports', 'oilst', 'refin', 'lng', 'gas', 'ships', 'world', 'tankers', 'wx', 'alerts', 'fires', 'volc', 'quakes', 'choke', 'jets', 'storms', 'exch'];
 var GROUPS = [['live', 'gm_g_live'], ['mkt', 'gm_g_mkt'], ['infra', 'gm_g_infra'], ['wx', 'gm_g_wx']];
 var TABS = {
   MAP: {opt: ORDER.slice(), def: ['quakes', 'storms', 'fires', 'exch', 'choke']},
@@ -666,6 +667,22 @@ function loadTankers(){
     });
     if (!pts.length) throw new Error(TX('gm_tankers_none'));
     return {pts: pts, ships: true, src: 'aisstream.io', updated: d.updated, areas: d.areas};
+  });
+}
+
+/* ---------- business jets at the main airfields: adsb.lol, read by the bot (jets.py → jets.json) ---------- */
+function loadJets(){
+  return getJSON('../jets.json?t=' + Math.floor(Date.now() / 300000), 20000).then(function(d){
+    var pts = (d.fields || []).filter(function(f){ return f.now != null }).map(function(f){
+      var vs = f.d7 ? f.now / f.d7 : null;
+      var mk = Object.keys(f.mk || {}).sort(function(a, b){ return f.mk[b] - f.mk[a] }).map(function(k){ return TX('gm_jet_' + k) + ' ' + f.mk[k] }).join(' · ');
+      return {lon: f.lon, lat: f.lat, r: 3 + Math.sqrt(f.now) * 1.6, c: vs == null ? '#e0b23c' : vs >= 1.5 ? '#ef5350' : vs >= 1.1 ? '#ffb35c' : vs <= 0.6 ? '#6ea8ff' : '#e0b23c', ring: true,
+        t: '✈ ' + f.name + ' (' + f.id + ')', lbl: f.name + ' ' + f.now, k: 'jets',
+        s: [TX('gm_jets_now', fmt(f.now, 0)) + (f.d7 != null ? ' · ' + TX('gm_jets_avg', fmt(f.d7, 1)) : ''), mk, f.t ? when(f.t * 1000) : ''].filter(Boolean),
+        act: function(){ T.runCommand('BIZJ ' + f.id) }};
+    });
+    if (!pts.length) throw new Error(TX('gm_jets_none'));
+    return {pts: pts, src: 'adsb.lol', updated: d.updated};
   });
 }
 

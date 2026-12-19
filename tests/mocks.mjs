@@ -7,6 +7,8 @@ export const coAAPL = page("co/AAPL.json"), optAAPL = page("opt/AAPL.json"), opt
 export const macroJson = page("macro.json"), moexJson = page("moex.json");
 const world = (name) => JSON.parse(readFileSync(new URL("./fixtures/world/" + name, import.meta.url), "utf8"));
 export const worldPages = Object.fromEntries(["ccrv", "hivg", "oecd", "ddis", "wbi", "emi", "perf", "reserves"].map((n) => [n + ".json", world(n + ".json")]));
+const alt = (name) => JSON.parse(readFileSync(new URL("./fixtures/alt/pages/" + name, import.meta.url), "utf8"));
+export const altPages = Object.fromEntries(["govc", "pred", "cot", "grid", "jets", "shortvol", "attention", "tsa"].map((n) => [n + ".json", alt(n + ".json")]));
 
 export const PAGES = "https://pages.test/econnews/";
 export const TOKEN = "123:TEST";
@@ -82,7 +84,7 @@ export function route(url, init) {
     const name = p.replace("/econnews/", "");
     const map = { "data.json": dataJson, "stocks.json": stocksJson, "rates.json": ratesJson, "fin/AAPL.json": finAAPL,
       "co/AAPL.json": coAAPL, "opt/AAPL.json": optAAPL, "options.json": optionsJson, "macro.json": macroJson, "moex.json": moexJson,
-      ...(flags.noIpoFile ? {} : { "ipo.json": ipoJson }), ...worldPages };
+      ...(flags.noIpoFile ? {} : { "ipo.json": ipoJson }), ...worldPages, ...(flags.noAltPages ? {} : altPages) };
     if (map[name]) return map[name];
     return { __status: 404 };
   }
