@@ -98,7 +98,7 @@ def build(now=None, path=OUT, fetcher=fetch, max_age_h=2):
             old = json.load(f)
     except (FileNotFoundError, ValueError):
         old = {}
-    if old.get("updated", "") > (now - timedelta(hours=max_age_h)).isoformat():
+    if old.get("updated", "") > (now - timedelta(hours=max_age_h)).isoformat() or old.get("tried", "") > (now - timedelta(hours=1)).isoformat():
         return 0
     rows, ok = [], 0
     for m in months(now):
@@ -107,7 +107,12 @@ def build(now=None, path=OUT, fetcher=fetch, max_age_h=2):
             ok += 1
         except Exception as e:
             print(f"  ! Nasdaq IPO {m}: {type(e).__name__}: {e}"[:200])
+            if not ok and isinstance(e, (TimeoutError, OSError)):
+                break
     if not ok:
+        if old:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({**old, "tried": now.isoformat()}, f, ensure_ascii=False, separators=(",", ":"))
         return 0
     ipo = select(rows, now.date().isoformat())
     with open(path, "w", encoding="utf-8") as f:

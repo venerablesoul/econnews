@@ -210,6 +210,16 @@ class JetsTest(unittest.TestCase):
             d = json.load(f)
         self.assertEqual(len(d["total"]), 3, "after more than two hours without a reading that hour is left out")
 
+    def test_gives_up_quickly_when_adsb_is_down(self):
+        p = tmpfile("jets.json")
+        calls = []
+
+        def down(url):
+            calls.append(url)
+            raise TimeoutError("timed out")
+        self.assertEqual(jets.build(NOW, path=p, fetch=down), 0)
+        self.assertEqual(len(calls), 3, "three misses in a row stop the round")
+
     def test_live_file_total(self):
         d = {"fields": [{"id": "A", "h": [[0, 1], [3600, 2], [7200, 3]]}, {"id": "B", "h": [[0, 5], [7200, 6]]}, {"id": "C", "h": [[0, 9]]}]}
         self.assertEqual(jets.total(d["fields"], 7200 + 86399), {0: 6, 3600: 7, 7200: 9}, "a field silent for a day is not live")

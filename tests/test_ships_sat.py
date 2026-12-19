@@ -3,7 +3,9 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -339,6 +341,41 @@ class SatellitePictures(unittest.TestCase):
                 out = json.load(f)
             self.assertEqual(sum(1 for s in out["sites"] if s["imgs"]), 2)
             self.assertEqual(n2, 2)
+
+    def test_a_slow_tile_server_cannot_hold_the_bot(self):
+        passes = [("S2A_SLOW_%d" % i, "2026-11-%02dT10:31:00Z" % (20 - i), 5.0) for i in range(6)]
+        fetch, calls = self.fake(passes, {p[0]: (70, 85, 60) for p in passes})
+
+        def slow(url, body=None, timeout=60, limit=0):
+            if url != sat.STAC:
+                time.sleep(0.25)
+            return fetch(url, body, timeout, limit)
+        with tempfile.TemporaryDirectory() as d:
+            t0 = time.monotonic()
+            sat.build(NOW, os.path.join(d, "sat.json"), os.path.join(d, "sat"), slow, per_call=3, budget_s=1)
+            self.assertLess(time.monotonic() - t0, 4, "the time budget covers the tiles too")
+            self.assertLess(calls["tiles"], 30)
+
+    def test_download_stops_when_the_answer_trickles(self):
+        class Slow:
+            def __init__(self):
+                self.n = 0
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read1(self, n):
+                self.n += 1
+                time.sleep(0.05)
+                return b"x" * 10
+        with mock.patch.object(sat.urllib.request, "urlopen", lambda req, timeout=None: Slow()):
+            t0 = time.monotonic()
+            with self.assertRaises(TimeoutError):
+                sat.http("https://example.invalid/t.png", timeout=0.3)
+            self.assertLess(time.monotonic() - t0, 1)
 
     def test_keeps_four_and_reports_errors(self):
         with tempfile.TemporaryDirectory() as d:

@@ -2245,6 +2245,18 @@ class IpoCalendar(unittest.TestCase):
             self.assertEqual(ipo.build(now + timedelta(hours=3), path, down), 0)
             with open(path) as f:
                 self.assertEqual(len(json.load(f)["ipo"]), 3, "the old file survives an outage")
+            asked.clear()
+
+            def hang(m):
+                asked.append(m)
+                raise TimeoutError("The read operation timed out")
+            self.assertEqual(ipo.build(now + timedelta(hours=5), path, hang), 0)
+            self.assertEqual(len(asked), 1, "one timeout is enough to stop asking")
+            self.assertEqual(ipo.build(now + timedelta(hours=5, minutes=40), path, hang), 0)
+            self.assertEqual(len(asked), 1, "the next try waits an hour")
+            self.assertEqual(ipo.build(now + timedelta(hours=6, minutes=10), path, lambda m: self.PAYLOAD), 3)
+            with open(path) as f:
+                self.assertNotIn("tried", json.load(f))
 
 
 if __name__ == "__main__":

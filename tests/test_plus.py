@@ -195,6 +195,46 @@ class Markets(unittest.TestCase):
             self.assertEqual(universe.build_us(NOW + timedelta(hours=1), path, lambda u, **k: {"data": {"rows": []}}), 0)
             self.assertEqual(len(json.load(open(path, encoding="utf-8"))["rows"]), 3 * 599 + 1)
 
+    def test_all_us_stocks_repriced_from_yahoo_when_nasdaq_hangs(self):
+        import universe
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "us.json")
+            universe.build_us(NOW, path, lambda url, headers=None, **k: nasdaq_payload(
+                urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["exchange"][0], 600))
+            before = {r[0]: r for r in json.load(open(path, encoding="utf-8"))["rows"]}
+            calls = []
+
+            def fetch(url, headers=None, **k):
+                calls.append(url)
+                if "nasdaq.com" in url:
+                    raise TimeoutError("The read operation timed out")
+                return spark_payload(url)
+            fri = datetime(2026, 12, 18, 16, tzinfo=timezone.utc)
+            n = universe.build_us(fri, path, fetch)
+            d = json.load(open(path, encoding="utf-8"))
+            self.assertEqual(n, len(before))
+            self.assertEqual((d["source"], d["updated"], d["tried"]), ("Nasdaq · Yahoo Finance", fri.isoformat(), fri.isoformat()))
+            s = tick("nasdaq", 10)
+            r = {x[0]: x for x in d["rows"]}[s]
+            self.assertEqual(r[2:4], [105.0, 2.94])
+            self.assertEqual(r[4], round(before[s][4] * 105.0 / before[s][2]))
+            self.assertIsNone(r[5], "no volume from this source")
+            self.assertEqual(r[6:], before[s][6:])
+            self.assertEqual(sum(1 for u in calls if "nasdaq.com" in u), 3)
+            calls.clear()
+            self.assertEqual(universe.build_us(fri + timedelta(minutes=40), path, fetch), 0)
+            self.assertEqual(calls, [], "Nasdaq is tried again only after an hour")
+            sat = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
+            self.assertEqual(universe.build_us(sat, path, fetch), len(before), "one more pass after Friday's close")
+            calls.clear()
+            self.assertEqual(universe.build_us(sat + timedelta(hours=2), path, fetch), 0)
+            self.assertFalse([u for u in calls if "yahoo" in u], "nothing to reprice on a weekend")
+            self.assertEqual(json.load(open(path, encoding="utf-8"))["updated"], sat.isoformat())
+            ok = universe.build_us(sat + timedelta(hours=4), path, lambda url, headers=None, **k: nasdaq_payload(
+                urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["exchange"][0], 600))
+            d = json.load(open(path, encoding="utf-8"))
+            self.assertEqual((ok, d["source"], "tried" in d), (len(before), "Nasdaq", False))
+
     def test_only_shares_in_the_us_list(self):
         import universe
         rows = [("AAPL", "Apple Inc. Common Stock"), ("GOOG", "Alphabet Inc. Class C Capital Stock"), ("TSM", "Taiwan Semiconductor Manufacturing Company Ltd. "

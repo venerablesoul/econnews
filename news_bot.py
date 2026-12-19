@@ -1624,10 +1624,35 @@ def run(dry=False):
     return tg.sent
 
 
+STEP = {"mod": None}
+HUNG_SKIP_H = 6
+
+
+def hung_list():
+    out = {}
+    for x in os.environ.get("BOT_HUNG", "").split(","):
+        mod, _, until = x.partition(":")
+        try:
+            out[mod] = float(until)
+        except ValueError:
+            pass
+    return out
+
+
+def mark_hung(mod, now=None):
+    if not mod:
+        return
+    now = time.time() if now is None else now
+    hung = {k: v for k, v in hung_list().items() if v > now}
+    hung[mod] = now + HUNG_SKIP_H * 3600
+    os.environ["BOT_HUNG"] = ",".join(f"{k}:{v:.0f}" for k, v in sorted(hung.items()))
+
+
 def update_extras(now, dry=False):
     parts = []
     if dry or not _env_on("COMPANIES", "yes"):
         return ""
+    hung = {k: v for k, v in hung_list().items() if v > time.time()}
     try:
         import stocks
         d = stocks.build(now)
@@ -1653,12 +1678,18 @@ def update_extras(now, dry=False):
                        ("cot", "positioning (CFTC)"), ("pred", "prediction markets"), ("grid", "power grid (EIA)"),
                        ("jets", "business jets (adsb.lol)"), ("shortvol", "short volume (FINRA)"),
                        ("attention", "attention (Wikipedia)"), ("tsa", "air travel (TSA)"), ("replay", "S&P 500 history for RPLY")):
+        if mod in hung:
+            print(f"  ! {label} ({mod}.py): skipped until {datetime.fromtimestamp(hung[mod], MSK).strftime('%H:%M')} MSK — it made the bot hang")
+            continue
+        STEP["mod"] = mod
         try:
             n = __import__(mod).build(now)
             if n:
                 parts.append(f"{label}: {n}")
         except Exception as e:
             print(f"  ! {label} ({mod}.py): {type(e).__name__}: {e}"[:200])
+        finally:
+            STEP["mod"] = None
     return (", ".join(parts) + ", ") if parts else ""
 
 
@@ -2066,6 +2097,10 @@ def selfcheck():
 def loop(minutes, sync, max_hours=0.0):
     global LOOP_MINUTES, CODE_SHA
     LOOP_MINUTES = float(minutes)
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
     repo = os.path.dirname(os.path.abspath(__file__))
     try:
         deadline = float(os.environ["LOOP_DEADLINE"])
@@ -2087,8 +2122,11 @@ def loop(minutes, sync, max_hours=0.0):
           + (", GitHub sync on" if sync else "") + ". Stop: Ctrl+C.")
     if pinned:
         print(f"main ({main_bad[:7]}) fails its self-check — running the last version that worked ({pinned[:7]}).")
-    dog = Watchdog(HANG_MINUTES * 60, lambda: restart(
-        deadline, f"  ! a run has been stuck for {HANG_MINUTES:g} min — starting the bot over"))
+    def on_hang():
+        mod = STEP["mod"]
+        mark_hung(mod)
+        restart(deadline, f"  ! a run has been stuck for {HANG_MINUTES:g} min" + (f" in {mod}.py" if mod else "") + " — starting the bot over")
+    dog = Watchdog(HANG_MINUTES * 60, on_hang)
     last_push = 0.0
     push_every = float(os.environ.get("PUSH_MINUTES", "10")) * 60
     fails, fail_since, alerted, reported_main = 0, None, False, False

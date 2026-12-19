@@ -51,7 +51,7 @@ def _q(key, route, facets, start, end=None, offset=0, length=5000):
     return EIA + route + "/data/?" + urllib.parse.urlencode(q)
 
 
-def _get(url, timeout=120, tries=2):
+def _get(url, timeout=60, tries=2):
     for i in range(tries):
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
         try:

@@ -397,6 +397,41 @@ class Loop(GitHubCase):
             time.sleep(0.05)
         self.assertEqual(hits, [1])
 
+    def test_a_collector_that_hangs_is_skipped_after_the_restart(self):
+        import types
+        ran = []
+
+        def mod(name, hang=False):
+            def build(now):
+                ran.append(name)
+                if hang:
+                    self.assertEqual(news_bot.STEP["mod"], name)
+                    news_bot.mark_hung(news_bot.STEP["mod"], now=1000.0)
+                return 1
+            return types.SimpleNamespace(build=build)
+        fakes = {"sat": mod("sat", hang=True), "moex": mod("moex")}
+        real, here = __import__, os.path.dirname(os.path.abspath(news_bot.__file__))
+
+        def imp(name, *a, **k):
+            if name in fakes:
+                return fakes[name]
+            if name != "news_bot" and os.path.isfile(os.path.join(here, name + ".py")):
+                return types.SimpleNamespace(build=lambda now: 0)
+            return real(name, *a, **k)
+        with clean_env(), mock.patch.dict(os.environ, {"COMPANIES": "yes"}), \
+                mock.patch("builtins.__import__", side_effect=imp), \
+                mock.patch.object(news_bot, "time", types.SimpleNamespace(time=lambda: 2000.0, sleep=time.sleep, monotonic=time.monotonic)):
+            news_bot.update_extras(datetime(2026, 12, 19, 8, tzinfo=timezone.utc))
+            self.assertIsNone(news_bot.STEP["mod"])
+            self.assertEqual(os.environ["BOT_HUNG"], "sat:%d" % (1000 + news_bot.HUNG_SKIP_H * 3600))
+            ran.clear()
+            news_bot.update_extras(datetime(2026, 12, 19, 8, 5, tzinfo=timezone.utc))
+            self.assertNotIn("sat", ran, "skipped while it is listed")
+            self.assertIn("moex", ran)
+        with clean_env(), mock.patch.dict(os.environ, {"BOT_HUNG": "sat:100,grid:99999999999"}):
+            news_bot.mark_hung("jets", now=200.0)
+            self.assertEqual(os.environ["BOT_HUNG"], "grid:99999999999,jets:%d" % (200 + news_bot.HUNG_SKIP_H * 3600), "old entries drop out")
+
     def test_restart_falls_back_to_exiting(self):
         with clean_env(), mock.patch.object(news_bot.os, "execv", side_effect=OSError("no exec")), \
                 mock.patch.object(news_bot.os, "_exit", side_effect=SystemExit("exited")) as ex:
