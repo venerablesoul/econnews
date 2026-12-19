@@ -188,6 +188,21 @@ class ShipsWorld(unittest.TestCase):
         sub = ais.subscription("K")
         self.assertEqual(sub["BoundingBoxes"], [[[-90.0, -180.0], [90.0, 180.0]]])
 
+    def test_a_trickling_stream_cannot_hold_the_bot(self):
+        class Trickle:
+            def recv(self, n):
+                time.sleep(0.05)
+                return b"\x00"
+
+            def settimeout(self, t):
+                pass
+        ws = ais.WS.__new__(ais.WS)
+        ws.sock, ws.buf, ws.pos, ws.until = Trickle(), bytearray(), 0, time.monotonic() + 0.3
+        t0 = time.monotonic()
+        with self.assertRaises(TimeoutError):
+            ws._read(1 << 20)
+        self.assertLess(time.monotonic() - t0, 1)
+
     def test_tracks_and_kinds(self):
         t0, t1, t2 = NOW, NOW + timedelta(minutes=30), NOW + timedelta(minutes=60)
         new0 = {"111111111": ship(111111111, 26.40, 56.20, t0, type=80, name="TANK ONE"),
