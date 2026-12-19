@@ -90,10 +90,18 @@ def http(url, body=None, timeout=60, limit=6 << 20):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, headers={"User-Agent": UA, "Accept": "*/*",
                                                           **({"Content-Type": "application/json"} if data else {})})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        out = r.read(limit + 1)
-    if len(out) > limit:
-        raise ValueError("answer too big")
+    end = time.monotonic() + timeout
+    with urllib.request.urlopen(req, timeout=min(timeout, 20)) as r:
+        read, out = (r.read1 if hasattr(r, "read1") else r.read), b""
+        while True:
+            chunk = read(65536)
+            if not chunk:
+                break
+            out += chunk
+            if len(out) > limit:
+                raise ValueError("answer too big")
+            if time.monotonic() > end:
+                raise TimeoutError("answer too slow")
     return out
 
 
@@ -118,7 +126,7 @@ def search(b, start, end, fetch=http, limit=8):
 _smooth = {"on": True}
 
 
-def render(item, b, fetch=http):
+def render(item, b, fetch=http, deadline=None):
     from PIL import Image
     tiles, (tx0, ty0, tx1, ty1), crop, z = tiles_for(b)
     if len(tiles) > MAX_TILES:
@@ -127,9 +135,11 @@ def render(item, b, fetch=http):
 
     def one(t):
         for attempt in range(3):
+            if deadline is not None and time.monotonic() > deadline:
+                raise TimeoutError("out of time for this round")
             url = TILES.format(z=z, x=t[0], y=t[1], item=urllib.parse.quote(item, safe="")) + (SMOOTH if _smooth["on"] else "")
             try:
-                return t, fetch(url, None, 60, 2 << 20)
+                return t, fetch(url, None, 30, 2 << 20)
             except urllib.error.HTTPError as e:
                 if e.code in (400, 422) and _smooth["on"]:
                     _smooth["on"] = False
@@ -227,7 +237,7 @@ def best(passes, b, have, fetch, deadline):
         if p["dt"][:10] in have or time.monotonic() > deadline:
             continue
         try:
-            pic = render(p["id"], b, fetch)
+            pic = render(p["id"], b, fetch, deadline)
         except Exception:
             continue
         cloud, empty = quality(pic)
@@ -262,7 +272,7 @@ def refresh(sid, imgs, rec, b, fetch, deadline, sat_dir):
         pic = None
         if i.get("item"):
             try:
-                pic = render(i["item"], b, fetch)
+                pic = render(i["item"], b, fetch, deadline)
             except Exception:
                 pic = None
         if pic is not None:
