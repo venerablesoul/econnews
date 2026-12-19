@@ -288,8 +288,8 @@ body.moving,body.moving *{cursor:grabbing!important;user-select:none}
 .co-head .meta a{color:var(--accent-dim);text-decoration:none}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1px;border-bottom:1px solid var(--line)}
 .kv div{background:var(--panel);box-shadow:1px 0 0 var(--line),0 1px 0 var(--line);padding:5px 10px;display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:6px;white-space:nowrap;min-width:0}
-.kv div span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;flex:none;max-width:100%}
-.kv div b{font-weight:500;font-variant-numeric:tabular-nums;flex:none;margin-left:auto}
+.kv div span{color:var(--muted);flex:none;max-width:100%;white-space:normal}
+.kv div b{font-weight:500;font-variant-numeric:tabular-nums;flex:none;margin-left:auto;max-width:100%;white-space:normal;text-align:right}
 @media (max-width:760px){ .kv{grid-template-columns:1fr 1fr} }
 .frm input::placeholder{color:var(--faint)}
 .r52{padding:6px 10px;border-bottom:1px solid var(--line);color:var(--muted);font-size:11.5px}
@@ -299,6 +299,9 @@ body.moving,body.moving *{cursor:grabbing!important;user-select:none}
 .actions{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
 .actions button,.chipbtn{border:1px solid var(--line2);padding:2px 9px;color:var(--muted);border-radius:999px;font-size:12px}
 .actions button:hover,.chipbtn:hover{color:var(--text);border-color:var(--faint)}
+.tbl td.acts{white-space:nowrap;text-align:right}
+.tbl td.acts button{border:1px solid var(--line2);padding:1px 8px;color:var(--muted);border-radius:999px;font-size:11.5px;margin-left:4px}
+.tbl td.acts button:hover{color:var(--text);border-color:var(--faint)}
 .chips{display:flex;flex-wrap:wrap;gap:5px;padding:6px 10px}
 .blk{padding:7px 10px;border-bottom:1px solid var(--line)}
 .blk h4{margin:0 0 6px;color:var(--muted);font-weight:600;font-size:12px;letter-spacing:.01em}
@@ -338,7 +341,7 @@ table.tbl{width:100%;border-collapse:collapse}
 .tm .tile{position:absolute;overflow:hidden;border:1px solid var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:#fff;line-height:1.15;text-align:center;font-size:11px;border-radius:3px}
 .tm .tile b{font-size:12px}
 .tm .tile:hover{outline:2px solid var(--text);z-index:2}
-.tm .sec{position:absolute;color:rgba(255,255,255,.75);font-size:10px;pointer-events:none;padding:1px 3px;z-index:1;background:rgba(0,0,0,.35);white-space:nowrap;overflow:hidden;max-width:100%}
+.tm .sec{position:absolute;display:block;box-sizing:border-box;height:14px;line-height:12px;color:rgba(255,255,255,.8);font-size:10px;font-weight:600;letter-spacing:0;pointer-events:none;padding:1px 3px;border:0;z-index:1;background:rgba(0,0,0,.35);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .about{padding:7px 10px;border-bottom:1px solid var(--line);color:var(--text);line-height:1.5;font-size:12px}
 .about .src{color:var(--faint);font-size:11px;margin-left:6px}
 .about .src a{color:var(--accent-dim);text-decoration:none}
@@ -417,7 +420,7 @@ nav.tabs button.more{flex:.7;color:var(--accent)}
 .gm-row div span{color:var(--muted);font-size:11.5px}
 .gm-row .gm-near{color:var(--accent-dim)}
 .gm-ch,.gm-sk{align-items:center}
-.gm-ch .nm,.gm-sk .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gm-ch .nm,.gm-sk .nm{flex:1;min-width:0;overflow-wrap:break-word;line-height:1.3}
 .gm-ch .num,.gm-sk .num{min-width:44px}
 .gm-sk{cursor:default}
 .gm-chips{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line)}
@@ -429,7 +432,7 @@ nav.tabs button.more{flex:.7;color:var(--accent)}
 .gm-bg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .gm-base{position:absolute;right:44px;top:8px;display:flex;gap:4px;z-index:3;padding:3px;border-radius:9px;background:rgba(10,13,18,.78);border:1px solid var(--line2)}
 .gm-base .chipbtn{font-size:11px;padding:1px 8px}
-.gm.narrow .gm-base{top:auto;bottom:18px;right:8px}
+.gm.narrow .gm-base,.gm.tight .gm-base{top:auto;bottom:18px;right:8px}
 .gm-att{position:absolute;left:6px;bottom:3px;color:#aab3c0;text-shadow:0 1px 2px #000;font-size:10px;z-index:2;pointer-events:none;max-width:75%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gm-leg{position:absolute;left:8px;top:8px;background:rgba(20,25,32,.92);border:1px solid var(--line2);border-radius:8px;padding:6px 9px;font-size:11px;z-index:2;color:var(--muted);max-width:min(60%,260px);pointer-events:none}
 .gm-leg div{display:flex;align-items:center;gap:5px}
@@ -472,10 +475,18 @@ nav.tabs button.more{flex:.7;color:var(--accent)}
 .mv-nm small{color:var(--muted)}
 .mon-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1px;background:var(--line)}
 .mon-2>div{background:var(--panel);min-width:0;overflow-x:auto}
-.mbar{display:inline-block;height:8px;border-radius:2px;margin-right:6px;vertical-align:middle;opacity:.9}
+.mbar{display:inline-block;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle;opacity:.9}
 .tbl td.nm{max-width:170px}
 
 nav.tabs{display:none}
+.tbl.wide:not(.chain) td:first-child,.tbl.wide:not(.chain) th:first-child{position:sticky;left:0;z-index:2;background:var(--panel);box-shadow:1px 0 0 var(--line)}
+.tbl.wide th:first-child{z-index:3}
+.tbl.wide tr.row:hover td:first-child{background:linear-gradient(var(--hl),var(--hl)),var(--panel)}
+.tbl.wide tr.row.sel td:first-child,.tbl.wide tr.me td:first-child{background:linear-gradient(var(--sel),var(--sel)),var(--panel)}
+.tbl.wide tfoot td:first-child{background:var(--raise)}
+.mon-2 .tbl td,.mon-2 .tbl th{padding-left:6px;padding-right:6px}
+.mon-2 .tbl td:first-child,.mon-2 .tbl th:first-child{padding-left:10px}
+.mon-2 .mv-nm{max-width:112px}
 
 @media (max-width:1100px){
   .clocks .clock:nth-child(n+3){display:none}
@@ -492,8 +503,18 @@ nav.tabs{display:none}
   nav.tabs{display:flex;flex:none;border-top:1px solid var(--line);background:var(--panel);padding-bottom:env(safe-area-inset-bottom)}
   nav.tabs button{flex:1;padding:10px 0 9px;color:var(--faint);font-size:11px;letter-spacing:.03em}
   nav.tabs button.on{color:var(--text);box-shadow:inset 0 2px 0 var(--accent)}
-  td.nm{max-width:130px}
+  td.nm{max-width:none;white-space:normal;overflow:visible}
+  td.nm small{white-space:nowrap}
   body{font-size:13.5px}
+  .tbl{font-size:12.5px}
+  .tbl th,.tbl td{padding-left:6px;padding-right:6px}
+  .tbl th:first-child,.tbl td:first-child{padding-left:10px}
+  .tbl th:last-child,.tbl td:last-child{padding-right:10px}
+  .tbl th{white-space:normal;vertical-align:bottom;font-size:11px}
+  .tbl td.l,.tbl td:first-child{white-space:normal;overflow-wrap:normal}
+  .tbl.wide td.l:not(:first-child){min-width:8em}
+  .tbl td.nm{white-space:nowrap;max-width:36vw}
+  .prob{min-width:84px}
 }
 
 .gx-cv{flex:1;min-height:360px}
@@ -990,7 +1011,7 @@ $('mkt').addEventListener('click', function(e){ var tr = e.target.closest('tr.ro
 function useData(d){
   if (window.onData) { try { d = window.onData(d) || d } catch(e){} }
   data = d; ingestMarket(d.market); renderMarket(); renderNews(); renderEco(); renderTrades();
-  if ($('ownc') && !($('tvc') && $('tvc').firstChild)) ownSeries(curChart, function(p){ drawOwn(p, ($('chart-title').textContent || '').replace(TX('chart_prefix'), '')) });
+  if ($('ownc') && !($('tvc') && $('tvc').firstChild)) ownSeries(curChart, function(p, t){ drawOwn(p, ($('chart-title').textContent || '').replace(TX('chart_prefix'), ''), t) });
   $('news-upd').textContent = d.updated ? TX('updated_at', hm(d.updated)) : '';
 }
 function loadData(){
@@ -1331,33 +1352,46 @@ function loadTV(cb){
   document.head.appendChild(s);
 }
 function chartNote(t){ var n = $('chart-msg'); if (n) n.textContent = t || '' }
-function drawOwn(points, label){
+function drawOwn(points, label, times){
   var box = $('ownc'); if (!box) return;
   box.innerHTML = '';
   var cv = document.createElement('canvas'); box.appendChild(cv);
-  paintOwn(cv, box.clientWidth, box.clientHeight, points, label);
+  paintOwn(cv, box.clientWidth, box.clientHeight, points, label, times, 16);
 }
 function chartPicture(w, h){
   var label = ($('chart-title').textContent || '').replace(TX('chart_prefix'), '');
   return new Promise(function(res){
     var t = setTimeout(function(){ res(null) }, 5000);
-    ownSeries(curChart, function(p){ clearTimeout(t); var cv = document.createElement('canvas'); paintOwn(cv, w, h, p, label); res(cv) });
+    ownSeries(curChart, function(p, tm){ clearTimeout(t); var cv = document.createElement('canvas'); paintOwn(cv, w, h, p, label, tm); res(cv) });
   });
 }
-function paintOwn(cv, w, h, points, label){
+function paintOwn(cv, w, h, points, label, times, padB){
   if (!w || !h) return;
   var dpr = window.devicePixelRatio || 1; cv.width = w * dpr; cv.height = h * dpr;
   var g = cv.getContext('2d'); g.scale(dpr, dpr);
   if (!points || points.length < 2) { g.fillStyle = '#5d6778'; g.font = '12px ' + getComputedStyle(document.body).fontFamily; g.fillText(TX('own_nodata') + label, 12, 24); return }
+  if (times && times.length !== points.length) times = null;
   var lo = Math.min.apply(null, points), hi = Math.max.apply(null, points), pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
-  var L = 8, R = 70, T = 14, B = 22, W = w - L - R, H = h - T - B;
+  var L = 8, R = 70, T = 24, B = (times ? 24 : 10) + (padB || 0), W = w - L - R, H = h - T - B;
   var X = function(i){ return L + i / (points.length - 1) * W }, Y = function(v){ return T + (hi - v) / (hi - lo) * H };
-  var dg = Math.abs(hi) >= 1000 ? 0 : Math.abs(hi) >= 10 ? 2 : 4;
+  var tk = window.CH ? window.CH.ticks(lo, hi, Math.max(3, Math.min(8, Math.round(H / 56)))) : null, step = tk ? tk.step : (hi - lo) / 4, dg = 0;
+  while (dg < 4 && Math.abs(Math.round(step * Math.pow(10, dg)) - step * Math.pow(10, dg)) > 1e-6 * Math.max(1, step * Math.pow(10, dg))) dg++;
+  var dl = Math.abs(hi) >= 1000 ? Math.min(dg, 2) : Math.abs(hi) >= 10 ? 2 : 4;
   g.font = '11px ' + getComputedStyle(document.body).fontFamily; g.textBaseline = 'middle';
-  for (var k = 0; k <= 4; k++) {
-    var v = lo + (hi - lo) * k / 4, y = Y(v);
+  (tk ? tk.v : [0, 1, 2, 3, 4].map(function(k){ return lo + (hi - lo) * k / 4 })).forEach(function(v){
+    var y = Y(v); if (y < T - 1 || y > T + H + 1) return;
     g.strokeStyle = 'rgba(255,255,255,0.05)'; g.beginPath(); g.moveTo(L, y); g.lineTo(L + W, y); g.stroke();
-    g.fillStyle = '#5d6778'; g.fillText(fmt(v, dg), L + W + 6, y);
+    g.fillStyle = '#5d6778'; g.textAlign = 'left'; g.fillText(fmt(v, dg), L + W + 6, y);
+  });
+  if (times) {
+    var lab = [], day = function(t){ return new Date((t + 3 * 3600) * 1000).toISOString().slice(0, 10) }, lastX = -1e9;
+    for (var i = 1; i < times.length; i++) if (day(times[i]) !== day(times[i - 1])) lab.push([i, I.dm(day(times[i]))]);
+    if (lab.length < 2) { lab = []; var hm_ = function(t){ var d = new Date((t + 3 * 3600) * 1000); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2) };
+      var every = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(W / 70)))); for (var j = 0; j < times.length; j += every) lab.push([j, hm_(times[j])]) }
+    g.textAlign = 'center'; g.fillStyle = '#5d6778';
+    lab.forEach(function(x){ var px = X(x[0]); if (px - lastX < 46 || px < L + 16 || px > L + W - 14) return; lastX = px;
+      g.strokeStyle = 'rgba(255,255,255,0.035)'; g.beginPath(); g.moveTo(Math.round(px) + 0.5, T); g.lineTo(Math.round(px) + 0.5, T + H); g.stroke(); g.fillText(x[1], px, T + H + 12) });
+    g.textAlign = 'left';
   }
   var up = points[points.length - 1] >= points[0], col = up ? '#2fbf71' : '#ef5350';
   var grad = g.createLinearGradient(0, T, 0, T + H); grad.addColorStop(0, up ? 'rgba(47,191,113,0.25)' : 'rgba(239,83,80,0.25)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1366,7 +1400,7 @@ function paintOwn(cv, w, h, points, label){
   g.beginPath(); points.forEach(function(v, i){ i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)) });
   g.strokeStyle = col; g.lineWidth = 1.5; g.stroke();
   var last = points[points.length - 1], ly = Y(last);
-  g.fillStyle = col; g.fillRect(L + W + 2, ly - 8, R - 4, 16); g.fillStyle = '#000'; g.fillText(fmt(last, dg), L + W + 6, ly);
+  g.fillStyle = col; g.fillRect(L + W + 2, ly - 8, R - 4, 16); g.fillStyle = '#000'; g.fillText(fmt(last, Math.max(dg, dl)), L + W + 6, ly);
   var ch = (last / points[0] - 1) * 100;
   g.fillStyle = col; g.textBaseline = 'top'; g.fillText(label + '  ' + pct(ch) + TX('own_5d'), L + 4, 4);
 }
@@ -1375,16 +1409,19 @@ function ownSeries(idOrSym, cb){
   if (m) coin = m[1]; else if (idOrSym === 'BTC' || idOrSym === 'ETH') coin = idOrSym;
   if (coin) {
     tfetch('https://api.binance.com/api/v3/klines?symbol=' + coin + 'USDT&interval=1h&limit=120', null, 8000)
-      .then(function(r){ return r.json() }).then(function(k){ cb(k.map(function(x){ return +x[4] })) }).catch(function(){ ownHistory(coin, cb) });
+      .then(function(r){ return r.json() }).then(function(k){ cb(k.map(function(x){ return +x[4] }), k.map(function(x){ return Math.floor(+x[0] / 1000) })) }).catch(function(){ ownHistory(coin, cb) });
     return;
   }
-  var sp = Q[idOrSym] && Q[idOrSym].spark;
-  if (sp && sp.length > 1) return cb(sp);
-  ownHistory(idOrSym, function(c){ cb(c || (window.MKTS && window.MKTS.line(idOrSym)) || null) });
+  var sp = Q[idOrSym] && Q[idOrSym].spark, fb = function(){ if (sp && sp.length > 1) return cb(sp); cb((window.MKTS && window.MKTS.line(idOrSym)) || null) };
+  ownHistory(idOrSym, function(c, t){ if (c) cb(c, t); else fb() });
 }
 function ownHistory(sym, cb){
   if (!API || !window.FN || !FN.history) return cb(null);
-  FN.history(sym, '5d').then(function(h){ var c = (h.c || []).filter(function(v){ return v != null }); cb(c.length > 1 ? c : null) }).catch(function(){ cb(null) });
+  FN.history(sym, '5d').then(function(h){
+    var c = [], t = [];
+    (h.c || []).forEach(function(v, i){ if (v != null && h.t && h.t[i] != null) { c.push(v); t.push(h.t[i]) } });
+    cb(c.length > 1 ? c : null, c.length > 1 ? t : null);
+  }).catch(function(){ cb(null) });
 }
 var TV_EX = {DE: 'XETR', L: 'LSE', PA: 'EURONEXT', AS: 'EURONEXT', BR: 'EURONEXT', LS: 'EURONEXT', MI: 'MIL', MC: 'BME', SW: 'SIX', ST: 'OMXSTO',
   HE: 'OMXHEX', CO: 'OMXCOP', OL: 'OSL', T: 'TSE', HK: 'HKEX', SS: 'SSE', SZ: 'SZSE', KS: 'KRX', KQ: 'KRX', TW: 'TWSE', NS: 'NSE', BO: 'BSE'};
@@ -1415,7 +1452,7 @@ function openChart(idOrSym, label, silent){
   $('chart-sub').textContent = mode === 'own' ? TX('own_sub') : 'TradingView';
   $('tv').innerHTML = '<div id="ownc"></div><div id="tvc"></div><div class="chart-msg" id="chart-msg"></div>';
   if (!silent) show('p-chart');
-  var redraw = function(){ ownSeries(idOrSym, function(pts){ if (seq === chartSeq) drawOwn(pts, title) }) };
+  var redraw = function(){ ownSeries(idOrSym, function(pts, tm){ if (seq === chartSeq) drawOwn(pts, title, tm) }) };
   redraw(); clearInterval(ownTimer); ownTimer = setInterval(function(){ if (seq === chartSeq && (chartMode() === 'own' || !$('tvc').firstChild)) redraw() }, 120000);
   if (mode === 'own') { chartNote(''); return }
   if (tvFailed) chartNote(TX('tv_unavail'));
@@ -1439,7 +1476,7 @@ $('chart-mode').onclick = function(e){
   store('chart_mode', chartMode() === 'own' ? 'tv' : 'own');
   openChart(curChart, (store('last_chart') || '').split('|')[1] || null, true);
 };
-window.addEventListener('resize', function(){ clearTimeout(window._rz); window._rz = setTimeout(function(){ if ($('ownc')) ownSeries(curChart, function(p){ drawOwn(p, ($('chart-title').textContent || '').replace(TX('chart_prefix'), '')) }) }, 200) });
+window.addEventListener('resize', function(){ clearTimeout(window._rz); window._rz = setTimeout(function(){ if ($('ownc')) ownSeries(curChart, function(p, t){ drawOwn(p, ($('chart-title').textContent || '').replace(TX('chart_prefix'), ''), t) }) }, 200) });
 (function(){
   var box = $('chart-tabs');
   CHART_QUICK.forEach(function(id){

@@ -222,8 +222,9 @@ var D = {
   wirp_title: ['FED RATE EXPECTATIONS', 'ОЖИДАНИЯ ПО СТАВКЕ ФРС'], wirp_sub: ['fed funds futures', 'фьючерсы на ставку по фед. фондам'],
   wirp_wait: ['No data yet — it appears after the next update.', 'Данных пока нет — появятся после следующего обновления.'],
   w_target: ['Target range', 'Целевой диапазон'], w_effr: ['Effective rate', 'Эффективная ставка'], w_asof: ['As of', 'На дату'],
-  wirp_cols: [['Meeting', 'Expected rate', 'Chg', 'vs now', 'Probabilities'], ['Заседание', 'Ожид. ставка', 'Изм.', 'К текущей', 'Вероятности']],
+  wirp_cols: [['Meeting', 'Expected rate', 'Chg, bp', 'vs now, bp', 'Probabilities'], ['Заседание', 'Ожид. ставка', 'Изм., б.п.', 'К текущей, б.п.', 'Вероятности']],
   w_probs: [{cut50: 'cut 0.5', cut: 'cut', hold: 'hold', hike: 'hike', hike50: 'hike 0.5'}, {cut50: 'снижение 0,5', cut: 'снижение', hold: 'без изменений', hike: 'повышение', hike50: 'повышение 0,5'}],
+  w_probs_s: [{cut50: 'cut 0.5', cut: 'cut', hold: 'hold', hike: 'hike', hike50: 'hike 0.5'}, {cut50: 'сниж. 0,5', cut: 'сниж.', hold: 'без изм.', hike: 'повыш.', hike50: 'повыш. 0,5'}],
   not_saved: ["Not saved on the server: ", 'Не сохранилось на сервере: '],
   shared: ['☁ shared with the bot', '☁ общее с ботом'], local_only: ['this browser only', 'только в этом браузере'],
   w_ph: ['+ ticker', '+ тикер'],
@@ -418,6 +419,10 @@ var D = {
   mmr_cols: [['Rate', 'Market', 'Value', 'Chg, bp', 'Policy rate', 'vs policy, bp', 'Date'], ['Ставка', 'Рынок', 'Значение', 'Изм., б.п.', 'Ключевая', 'К ключевой, б.п.', 'Дата']],
   mmr_wait: ['Money-market rates appear after the next bot run.', 'Ставки денежного рынка появятся после следующего запуска бота.'],
   srch_title: ['US TREASURY SECURITIES', 'КАЗНАЧЕЙСКИЕ БУМАГИ США'], srch_ph: ['CUSIP or term', 'CUSIP или срок'], srch_reopen: ['(reopening)', '(доразмещение)'],
+  srch_types: [{Bill: 'Bills', Note: 'Notes', Bond: 'Bonds'}, {Bill: 'Векселя', Note: 'Ноты', Bond: 'Облигации'}],
+  srch_units: [{Day: '-Day', Week: '-Week', Month: '-Month', Year: '-Year'}, {Day: ' дн.', Week: ' нед.', Month: ' мес.', Year: ' г.'}],
+  srch_asof: function(d){ return RU ? 'аукционы по ' + d : 'auctions through ' + d },
+  srch_stale: function(d){ return RU ? 'Казначейство США (Fiscal Data) не публиковало итогов аукционов после ' + d + '.' : 'US Treasury Fiscal Data has published no auction results after ' + d + '.' },
   srch_cols: [['CUSIP', 'Term', 'Auction', 'Issue', 'Maturity', 'High yield', 'Coupon', 'Bid/cover', 'Offered'], ['CUSIP', 'Срок', 'Аукцион', 'Выпуск', 'Погашение', 'Доходность', 'Купон', 'Спрос/предл.', 'Объём']],
   srch_coming: ['announced', 'объявлен'],
   srch_pending: ['results soon', 'итоги скоро'],
@@ -700,7 +705,7 @@ var D = {
   w_cli: function(m){ return (RU ? 'Опережающий индикатор ОЭСР, ' : 'OECD leading indicator, ') + m },
   w_ph_exp: ['expansion', 'рост выше тренда'], w_ph_down: ['downturn', 'замедление выше тренда'], w_ph_slow: ['slowdown', 'спад ниже тренда'], w_ph_rec: ['recovery', 'восстановление'],
   w_oecd_cols: [['Economy', 'Leading', 'Month', '3 months', 'Phase', 'Business', 'Consumers', 'As of'], ['Экономика', 'Опережающий', 'За месяц', 'За 3 месяца', 'Фаза', 'Бизнес', 'Потребители', 'На']],
-  w_groups: ['Groups', 'Группы'],
+  w_groups: ['Groups', 'Группы'], w_countries: ['Countries', 'Страны'],
   w_iv: ['implied', 'подразумеваемая'], w_rv: function(n){ return (RU ? 'реализованная, ' : 'realized, ') + n + (RU ? ' дн.' : ' d') },
   w_pctile: ['Year percentile', 'Перцентиль за год'], w_range_1y: ['Year range', 'Диапазон за год'], w_iv_rv: ['Implied minus realized', 'Подразумеваемая минус реализованная'],
   w_g_rates: ['Rates', 'Ставки'], w_g_crypto: ['Crypto', 'Крипта'],
@@ -945,12 +950,12 @@ var HELP = [
 ];
 
 var MKT_EN = {'S&P': 'S&P 500', 'Nasdaq': 'Nasdaq', 'DJI': 'Dow Jones', 'RTY': 'Russell 2000', 'VIX': 'VIX', 'SX5E': 'Euro Stoxx 50', 'DAX': 'DAX',
-  'UKX': 'FTSE 100', 'CAC': 'CAC 40', 'NKY': 'Nikkei 225', 'HSI': 'Hang Seng', 'SHCOMP': 'Shanghai Composite', 'SENSEX': 'Sensex (India)',
+  'UKX': 'FTSE 100', 'CAC': 'CAC 40', 'NKY': 'Nikkei 225', 'HSI': 'Hang Seng', 'SHCOMP': 'Shanghai Composite', 'SENSEX': 'Sensex',
   'IMOEX': 'MOEX Russia', 'DXY': 'US Dollar Index', 'EUR/USD': 'EUR/USD', 'USDJPY': 'USD/JPY', 'GBPUSD': 'GBP/USD', 'USDCNY': 'USD/CNY',
   'USDCHF': 'USD/CHF', 'USD/RUB': 'USD/RUB (CBR)', 'CNY/RUB': 'CNY/RUB (CBR)', 'Brent': 'Brent crude', 'WTI': 'WTI crude', 'Газ': 'Natural gas',
   'Золото': 'Gold', 'Серебро': 'Silver', 'Платина': 'Platinum', 'Медь': 'Copper', 'Пшеница': 'Wheat',
   'UST3M': 'UST 3M', 'UST5': 'UST 5Y', 'UST10': 'UST 10Y', 'UST30': 'UST 30Y', 'BTC': 'Bitcoin'};
-var MKT_RU = {'IMOEX': 'Индекс Мосбиржи', 'DXY': 'Индекс доллара DXY', 'SHCOMP': 'Шанхай Composite', 'SENSEX': 'Sensex (Индия)',
+var MKT_RU = {'IMOEX': 'Индекс Мосбиржи', 'DXY': 'Индекс доллара DXY', 'SHCOMP': 'Шанхай Composite', 'SENSEX': 'Sensex',
   'USD/RUB': 'USD/RUB (ЦБ)', 'CNY/RUB': 'CNY/RUB (ЦБ)', 'Brent': 'Нефть Brent', 'WTI': 'Нефть WTI', 'Газ': 'Газ (Henry Hub)',
   'UST3M': 'UST 3 мес', 'UST5': 'UST 5 лет', 'UST10': 'UST 10 лет', 'UST30': 'UST 30 лет', 'BTC': 'Биткоин'};
 var UNIT = [{'DXY': 'pts', 'VIX': 'pts', 'EUR/USD': '$ per €', 'USDJPY': '¥ per $', 'GBPUSD': '$ per £', 'USDCNY': 'yuan per $', 'USDCHF': 'franc per $',
@@ -1114,7 +1119,7 @@ function country(code, fallback){
   try {
     regionNames = regionNames || new Intl.DisplayNames([lang], {type: 'region'});
     var n = regionNames.of(c);
-    if (n && n !== c) return n;
+    if (n && n !== c) return n.charAt(0).toLocaleUpperCase() + n.slice(1);
   } catch(e){}
   return fallback || code;
 }

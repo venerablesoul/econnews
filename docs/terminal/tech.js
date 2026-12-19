@@ -460,8 +460,8 @@ function drawVap(box, h){
       if (i % Math.ceil(NB / 10) === 0) { g.fillStyle = '#5d6778'; g.fillText(fmt((x.lo + x.hi) / 2, dgt), 4, y + bh / 2) }
     });
     var yv = H - 5 - (vw - lo) / (hi - lo) * (H - 10), yl = H - 5 - (last - lo) / (hi - lo) * (H - 10);
-    g.strokeStyle = '#ff7ab6'; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(L, yv); g.lineTo(W - R, yv); g.stroke(); g.fillStyle = '#ff7ab6'; g.fillText('VWAP', W - R - 40, yv - 8);
-    g.strokeStyle = '#e6eaf0'; g.beginPath(); g.moveTo(L, yl); g.lineTo(W - R, yl); g.stroke(); g.setLineDash([]); g.fillStyle = '#e6eaf0'; g.fillText(TX('vap_last'), W - R - 40, yl + 8);
+    g.strokeStyle = '#ff7ab6'; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(L, yv); g.lineTo(W - R, yv); g.stroke(); g.fillStyle = '#ff7ab6'; g.textAlign = 'right'; g.fillText('VWAP', W - R - 4, yv - 8);
+    g.strokeStyle = '#e6eaf0'; g.beginPath(); g.moveTo(L, yl); g.lineTo(W - R, yl); g.stroke(); g.setLineDash([]); g.fillStyle = '#e6eaf0'; g.fillText(TX('vap_last'), W - R - 4, yl + (yl + 16 > H ? -8 : 8)); g.textAlign = 'left';
   };
   wrap.__draw = paint; if (F.canvases().indexOf(wrap) < 0) F.canvases().push(wrap); paint();
 }

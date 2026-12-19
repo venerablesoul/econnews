@@ -341,6 +341,21 @@ function loadExch(){
 /* ---------- IMF PortWatch: chokepoints (daily transits from satellite AIS) ---------- */
 var PW = 'https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/';
 var chokeP = null, chokeAt = 0;
+var CHOKE_XL = {'Suez Canal': ['Суэцкий канал', '苏伊士运河', 'قناة السويس'], 'Panama Canal': ['Панамский канал', '巴拿马运河', 'قناة بنما'],
+  'Bosporus Strait': ['Босфор', '博斯普鲁斯海峡', 'مضيق البوسفور'], 'Bab el-Mandeb Strait': ['Баб-эль-Мандеб', '曼德海峡', 'مضيق باب المندب'],
+  'Malacca Strait': ['Малаккский пролив', '马六甲海峡', 'مضيق ملقا'], 'Strait of Hormuz': ['Ормузский пролив', '霍尔木兹海峡', 'مضيق هرمز'],
+  'Cape of Good Hope': ['Мыс Доброй Надежды', '好望角', 'رأس الرجاء الصالح'], 'Gibraltar Strait': ['Гибралтарский пролив', '直布罗陀海峡', 'مضيق جبل طارق'],
+  'Dover Strait': ['Па-де-Кале', '多佛尔海峡', 'مضيق دوفر'], 'Oresund Strait': ['Эресунн', '厄勒海峡', 'مضيق أوريسند'],
+  'Taiwan Strait': ['Тайваньский пролив', '台湾海峡', 'مضيق تايوان'], 'Korea Strait': ['Корейский пролив', '朝鲜海峡', 'مضيق كوريا'],
+  'Tsugaru Strait': ['Сангарский пролив', '津轻海峡', 'مضيق تسوغارو'], 'Luzon Strait': ['Лусонский пролив', '吕宋海峡', 'مضيق لوزون'],
+  'Lombok Strait': ['Ломбокский пролив', '龙目海峡', 'مضيق لومبوك'], 'Ombai Strait': ['Пролив Омбай', '翁拜海峡', 'مضيق أومباي'],
+  'Bohai Strait': ['Бохайский пролив', '渤海海峡', 'مضيق بوهاي'], 'Torres Strait': ['Торресов пролив', '托雷斯海峡', 'مضيق توريس'],
+  'Sunda Strait': ['Зондский пролив', '巽他海峡', 'مضيق سوندا'], 'Makassar Strait': ['Макасарский пролив', '望加锡海峡', 'مضيق مكاسر'],
+  'Magellan Strait': ['Магелланов пролив', '麦哲伦海峡', 'مضيق ماجلان'], 'Yucatan Channel': ['Юкатанский пролив', '尤卡坦海峡', 'قناة يوكاتان'],
+  'Windward Passage': ['Наветренный пролив', '向风海峡', 'ممر ويندوارد'], 'Mona Passage': ['Пролив Мона', '莫纳海峡', 'ممر مونا'],
+  'Balabac Strait': ['Пролив Балабак', '巴拉巴克海峡', 'مضيق بالاباك'], 'Bering Strait': ['Берингов пролив', '白令海峡', 'مضيق بيرينغ'],
+  'Mindoro Strait': ['Пролив Миндоро', '民都洛海峡', 'مضيق ميندورو'], 'Kerch Strait': ['Керченский пролив', '刻赤海峡', 'مضيق كيرتش']};
+function chokeName(c){ var x = CHOKE_XL[c.name], k = {ru: 0, zh: 1, ar: 2}[I.lang]; return x && k != null ? x[k] : c.name }
 function chokeData(){
   if (chokeP && Date.now() - chokeAt < 3600000) return chokeP;
   chokeAt = Date.now();
@@ -395,7 +410,7 @@ function loadChoke(){
         TX('gm_tankers_day', c.t7 != null ? fmt(c.t7, 0) : '—') + (c.tch != null ? ' · ' + pct(c.tch, 0) : ''),
         c.cap7 != null ? TX('gm_cargo_day', fmt(c.cap7 / 1e6, 2)) : '', c.last ? TX('gm_data_to', c.last) : ''].filter(Boolean);
       return {lon: c.lon, lat: c.lat, r: 3.5 + Math.sqrt(c.n7 || 4) * 0.9, c: c.ch == null ? '#56c1d6' : c.ch < -15 ? '#ef5350' : c.ch < -5 ? '#e0b23c' : '#56c1d6',
-        ring: true, t: '⚓ ' + c.name, s: s, lbl: c.name, k: 'choke', cp: c, act: function(){ pinChoke(c) }};
+        ring: true, t: '⚓ ' + chokeName(c), s: s, lbl: chokeName(c), k: 'choke', cp: c, act: function(){ pinChoke(c) }};
     });
     return {pts: pts};
   });
@@ -731,6 +746,8 @@ var SP_NODES = [
 var SP_EDGES = [['gulf', 'hormuz'], ['hormuz', 'bab'], ['bab', 'suez'], ['suez', 'europe'], ['hormuz', 'india'], ['hormuz', 'malacca'], ['malacca', 'asia'], ['hormuz', 'cape'],
   ['cape', 'europe'], ['cape', 'americas'], ['rusb', 'danish'], ['danish', 'europe'], ['danish', 'suez'], ['rusbs', 'turkish'], ['turkish', 'europe'], ['turkish', 'suez'], ['suez', 'india'],
   ['wafr', 'cape'], ['cape', 'malacca'], ['wafr', 'europe'], ['amer', 'panama'], ['panama', 'asia'], ['amer', 'europe']];
+var SP_NARROW = {danish: [0.5, 0.03], turkish: [0.5, 0.15], suez: [0.62, 0.28], bab: [0.45, 0.39], hormuz: [0.2, 0.53, 1], malacca: [0.62, 0.61], cape: [0.45, 0.77], panama: [0.45, 0.93],
+  europe: [1, 0.09], india: [1, 0.48], asia: [1, 0.7], americas: [1, 0.86]};
 function splcLive(){
   return chokeData().then(function(list){
     var out = {};
@@ -743,7 +760,7 @@ function drawSplc(){
   var w = el('div', 'gm-wrap sp-wrap'), sd = el('div', 'gm-side'); box.appendChild(w); box.appendChild(sd);
   var narrow = box.clientWidth < 700;
   box.style.overflow = 'auto'; box.style.flexDirection = narrow ? 'column' : '';
-  w.style.minHeight = '520px'; w.style.flex = narrow ? 'none' : ''; if (narrow) { w.style.height = '520px'; sd.style.width = 'auto'; sd.style.borderLeft = '0' }
+  w.style.minHeight = '520px'; w.style.flex = narrow ? 'none' : ''; if (narrow) { w.style.height = box.clientWidth < 560 ? '660px' : '560px'; sd.style.width = 'auto'; sd.style.borderLeft = '0' }
   var sub = function(){ $('map-sub').textContent = 'EIA ' + EIA_Q[EIA_Q.length - 1] + (EIA_REL ? ' (' + F.dmy(EIA_REL) + ')' : '') + ' · IMF PortWatch' };
   sub();
   var liveData = {}, sel = null;
@@ -752,13 +769,27 @@ function drawSplc(){
     var W = w.clientWidth, H = w.clientHeight; if (!W || !H) return;
     var cv = el('canvas'), dpr = window.devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr; w.appendChild(cv);
     var g2 = cv.getContext('2d'); g2.scale(dpr, dpr); g2.font = '11.5px ' + getComputedStyle(document.body).fontFamily; g2.textBaseline = 'middle';
-    g2.font = '600 11.5px ' + getComputedStyle(document.body).fontFamily;
-    var srcW = Math.max.apply(null, SP_NODES.filter(function(n){ return n.k === 's' }).map(function(n){ return g2.measureText(spName(n).split(': ')[0]).width }));
-    var padL = Math.min(W * 0.36, srcW + 24), padR = Math.min(110, W * 0.18), padY = 30, last = EIA_Q.length - 1;
-    var P = function(n){ return [padL + n.x * (W - padL - padR), padY + n.y * (H - 2 * padY)] };
+    var nar = W < 560, cpt = nar || H < 600, FB = cpt ? '600 10.5px' : '600 11.5px', FS = cpt ? '10px' : '10.5px', FFam = getComputedStyle(document.body).fontFamily;
+    var srcLines = function(n){
+      var words = spName(n).split(': '), ll = [[words[0], '#e6eaf0', FB]];
+      if (words[1]) {
+        var sm = words[1].match(/[,،、]/), sep = sm ? sm[0] : ',', gap = sep === '、' ? '' : ' ', max = nar ? 118 : 170, out = [], cur = '';
+        g2.font = FS + ' ' + FFam;
+        words[1].split(/\s*[,،、]\s*/).forEach(function(it){ var add = cur ? cur + sep + gap + it : it; if (cur && g2.measureText(add + sep).width > max) { out.push(cur + sep); cur = it } else cur = add });
+        if (cur) out.push(cur);
+        out.slice(0, 3).forEach(function(w2){ ll.push([w2, '#8b95a7', FS]) });
+      }
+      return ll;
+    };
+    var srcW = 0;
+    SP_NODES.forEach(function(n){ if (n.k === 's') srcLines(n).forEach(function(l){ g2.font = l[2] + ' ' + FFam; srcW = Math.max(srcW, g2.measureText(l[0]).width) }) });
+    var padL = Math.min(W * (nar ? 0.4 : 0.36), srcW + 20), padR = nar ? 10 : Math.min(110, W * 0.18), padY = 30, last = EIA_Q.length - 1;
+    var P = function(n){ var q = nar && SP_NARROW[n.id], x = q ? q[0] : n.x, y = q ? q[1] : n.y; return [padL + x * (W - padL - padR), padY + y * (H - 2 * padY)] };
     var label = function(lines, x, y, align){
       var w0 = 0; lines.forEach(function(l){ g2.font = (l[2] || '11.5px') + ' ' + getComputedStyle(document.body).fontFamily; w0 = Math.max(w0, g2.measureText(l[0]).width) });
       var bx = align === 'right' ? x - w0 - 6 : align === 'center' ? x - w0 / 2 - 3 : x - 3, h = lines.length * 14 + 4;
+      if (bx + w0 + 6 > W - 1) { var dx = bx + w0 + 6 - (W - 1); bx -= dx; x -= dx }
+      if (bx < 1) { x += 1 - bx; bx = 1 }
       g2.fillStyle = 'rgba(20,25,32,0.86)'; g2.fillRect(bx, y - h / 2, w0 + 6, h);
       lines.forEach(function(l, i){ g2.font = (l[2] || '11.5px') + ' ' + getComputedStyle(document.body).fontFamily; g2.fillStyle = l[1]; g2.textAlign = align === 'right' ? 'right' : align === 'center' ? 'center' : 'left'; g2.fillText(l[0], align === 'right' ? x - 3 : x, y - h / 2 + 9 + i * 14) });
       g2.textAlign = 'left'; g2.font = '11.5px ' + getComputedStyle(document.body).fontFamily;
@@ -779,15 +810,16 @@ function drawSplc(){
       if (n.k === 'c') {
         var bi = eiaBase(), v = vol(n.id), prev = bi == null ? null : EIA[n.id][bi], r = 6 + Math.sqrt(v / maxV) * 16, ch = prev ? (v / prev - 1) * 100 : null;
         g2.beginPath(); g2.arc(p[0], p[1], r, 0, 6.283); g2.fillStyle = ch != null && ch < -15 ? 'rgba(239,83,80,0.85)' : ch != null && ch > 15 ? 'rgba(224,178,60,0.85)' : 'rgba(86,193,214,0.85)'; g2.fill();
-        var lines = [[nm, '#e6eaf0', '600 11.5px'], [fmt(v, 1) + ' ' + TX('sp_mbd') + (ch != null ? ' · ' + pct(ch, 0) : ''), ch != null && ch < -15 ? '#ef5350' : '#8b95a7']];
-        var lv = liveData[n.id]; if (lv && lv.t7 != null) lines.push([TX('sp_live_s', fmt(lv.t7, 0), lv.tch != null ? pct(lv.tch, 0) : '—'), lv.tch != null && lv.tch < -15 ? '#ef5350' : '#5d6778', '10.5px']);
-        label(lines, p[0] + r + 6, p[1], 'left');
+        var lines = [[nm, '#e6eaf0', FB], [fmt(v, 1) + (cpt ? '' : ' ' + TX('sp_mbd')) + (ch != null ? ' · ' + pct(ch, 0) : ''), ch != null && ch < -15 ? '#ef5350' : '#8b95a7', cpt ? FS : null]];
+        var lv = liveData[n.id]; if (!cpt && lv && lv.t7 != null) lines.push([TX('sp_live_s', fmt(lv.t7, 0), lv.tch != null ? pct(lv.tch, 0) : '—'), lv.tch != null && lv.tch < -15 ? '#ef5350' : '#5d6778', '10.5px']);
+        if (nar && SP_NARROW[n.id] && SP_NARROW[n.id][2]) label(lines, p[0], p[1] + r + 4 + (lines.length * 14 + 4) / 2, 'center');
+        else label(lines, p[0] + r + 6, p[1], 'left');
       } else {
         g2.fillStyle = n.k === 's' ? '#e0b23c' : '#2fbf71'; g2.beginPath(); g2.arc(p[0], p[1], 4, 0, 6.283); g2.fill();
-        var words = nm.split(': ');
-        var ll = [[words[0], '#e6eaf0', '600 11.5px']];
-        if (words[1]) words[1].match(/.{1,26}(,\s|$)/g).slice(0, 2).forEach(function(w2){ ll.push([w2.replace(/,\s$/, ','), '#8b95a7', '10.5px']) });
-        label(ll, n.k === 's' ? p[0] - 8 : p[0] + 8, p[1], n.k === 's' ? 'right' : 'left');
+        var ll = srcLines(n);
+        if (n.k === 's') label(ll, p[0] - 8, p[1], 'right');
+        else if (nar) label(ll, W - 2, p[1] - 14, 'right');
+        else label(ll, p[0] + 8, p[1], 'left');
       }
       g2.globalAlpha = 1;
     });
@@ -1011,16 +1043,18 @@ function loadWorld(){
     var q = d.q, land = new Path2D(), byIso = {};
     d.c.forEach(function(c){
       var p = new Path2D();
+      var bb = [1e9, -1e9, 1e9, -1e9], ext = function(x, y){ if (x < bb[0]) bb[0] = x; if (x > bb[1]) bb[1] = x; if (y < bb[2]) bb[2] = y; if (y > bb[3]) bb[3] = y };
       c[5].forEach(function(r){
         var x = r[0], y = r[1];
-        p.moveTo(mx(x / q), my(y / q));
-        for (var i = 2; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; p.lineTo(mx(x / q), my(y / q)) }
+        p.moveTo(mx(x / q), my(y / q)); ext(x, y);
+        for (var i = 2; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; p.lineTo(mx(x / q), my(y / q)); ext(x, y) }
         p.closePath();
       });
       land.addPath(p);
-      byIso[c[0]] = {iso: c[0], en: c[1], ru: c[2], lx: c[3], ly: c[4], path: p};
+      byIso[c[0]] = {iso: c[0], en: c[1], ru: c[2], lx: c[3], ly: c[4], path: p, a: Math.max(0, (bb[1] - bb[0]) * (bb[3] - bb[2]))};
     });
-    world = {land: land, c: byIso, list: Object.keys(byIso).map(function(k){ return byIso[k] })};
+    var list = Object.keys(byIso).map(function(k){ return byIso[k] });
+    world = {land: land, c: byIso, list: list, big: list.slice().sort(function(a, b){ return b.a - a.a })};
     return world;
   });
 }
@@ -1097,6 +1131,7 @@ function resize(){
   if (first || !M.S) { M.S0 = S0; restoreView() } else { M.S = M.S * (S0 / M.S0); M.S0 = S0 }
   M.W = W; M.H = H;
   box.classList.toggle('narrow', W + (side && side.offsetWidth || 0) < 620);
+  box.classList.toggle('tight', W < 600);
   clampView(); draw();
 }
 function home(){ M.S = M.S0; M.cx = mx(15); M.cy = (my(80) + my(-58)) / 2; clampView(); saveView(); redraw() }
@@ -1296,13 +1331,13 @@ function draw(){
   if (M.tab === 'ECO' && world) {
     g.font = '10px ' + getComputedStyle(document.body).fontFamily; g.textAlign = 'center';
     var ind = ECO_IND.filter(function(x){ return x.k === M.eco })[0] || ECO_IND[0];
-    world.list.forEach(function(c){
+    world.big.forEach(function(c){
       var v = eco.vals[c.iso]; if (v == null) return;
       ks.forEach(function(k){
         var x = sx(mx(c.lx) + k), y = sy(my(c.ly)); if (x < 0 || x > W || y < 0 || y > H) return;
-        var t = fmt(v, ind.fmt);
-        if (placed.some(function(b){ return x > b[0] - 12 && x < b[2] + 12 && y > b[1] - 6 && y < b[3] + 6 })) return;
-        placed.push([x - 14, y - 6, x + 14, y + 6]);
+        var t = fmt(v, ind.fmt), hw = g.measureText(t).width / 2 + 3, bx = [x - hw, y - 7, x + hw, y + 7];
+        if (placed.some(function(b){ return !(bx[2] < b[0] || bx[0] > b[2] || bx[3] < b[1] || bx[1] > b[3]) })) return;
+        placed.push(bx);
         g.fillStyle = 'rgba(0,0,0,.55)'; g.fillText(t, x + 1, y + 1); g.fillStyle = '#fff'; g.fillText(t, x, y);
       });
     });
@@ -1555,7 +1590,7 @@ function sideShip(){
   (d ? d.pts : []).forEach(function(p){
     var c = p.cp, b = el('button', 'gm-row gm-ch');
     var i = el('i'); i.style.background = p.c; b.appendChild(i);
-    b.appendChild(el('span', 'nm', c.name));
+    b.appendChild(el('span', 'nm', chokeName(c)));
     b.appendChild(el('span', 'num', c.n7 != null ? fmt(c.n7, 0) : '—'));
     b.appendChild(el('span', 'num ' + cls(c.ch), c.ch != null ? pct(c.ch, 0) : '—'));
     b.onclick = function(){ flyTo(c.lon, c.lat, 6); pinChoke(c) };
@@ -1618,7 +1653,7 @@ function pinChoke(c){
     r2.setAttribute('x', i * bw + 0.5); r2.setAttribute('y', H - th); r2.setAttribute('width', Math.max(1, bw - 1)); r2.setAttribute('height', th); r2.setAttribute('fill', '#e0b23c'); svg.appendChild(r2);
   });
   var pts = M.data.choke && M.data.choke.pts.filter(function(p){ return p.cp === c })[0];
-  pinInfo({t: '⚓ ' + c.name, s: (pts ? pts.s : []).concat([TX('gm_choke_chart')]), svg: svg, u: 'https://portwatch.imf.org/pages/' + encodeURIComponent(c.id)});
+  pinInfo({t: '⚓ ' + chokeName(c), s: (pts ? pts.s : []).concat([TX('gm_choke_chart')]), svg: svg, u: 'https://portwatch.imf.org/pages/' + encodeURIComponent(c.id)});
 }
 function sideWetr(){
   var mode = el('div', 'gm-chips');

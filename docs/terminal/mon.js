@@ -79,7 +79,7 @@ function drawMov(box){
       g[1].forEach(function(r){
         var tr = el('tr', 'row'), nmc = el('td', 'l'), nmw = el('div', 'mv-nm'); nmw.appendChild(el('b', 'tkc', r.s)); nmw.appendChild(el('small', null, ' ' + (r.n || ''))); nmc.appendChild(nmw); tr.appendChild(nmc);
         tr.appendChild(F.chg(r.ch)); tr.appendChild(td(fmt(r.w, 2) + '%', 'num'));
-        var c = el('td', 'num ' + cls(r.ctb)), bar = el('i', 'mbar'); bar.style.width = Math.max(2, Math.round(Math.abs(r.ctb) / maxAbs * 28)) + 'px'; bar.style.background = r.ctb >= 0 ? '#1f7a45' : '#8a2a2a';
+        var c = el('td', 'num ' + cls(r.ctb)), bar = el('i', 'mbar'); bar.style.width = Math.max(2, Math.round(Math.abs(r.ctb) / maxAbs * 22)) + 'px'; bar.style.background = r.ctb >= 0 ? '#1f7a45' : '#8a2a2a';
         c.appendChild(bar); c.appendChild(document.createTextNode(r.pts != null ? (r.pts > 0 ? '+' : '') + fmt(r.pts, 2) : pct(r.ctb, 3))); tr.appendChild(c);
         tr.title = r.n + ' · ' + price(r.px);
         tr.onclick = function(){ openRow(r.s) }; tb.body.appendChild(tr);
@@ -205,7 +205,7 @@ function drawWpe(box){
     var pes = rows.map(function(x){ return x.pe }).filter(function(v){ return v > 0 }).sort(function(a, b){ return a - b }), med = pes.length ? pes[Math.floor(pes.length / 2)] : null;
     rows.forEach(function(x){
       var wn = I.ru ? x.ru || x.en : I.xl ? I.country(x.c, x.en) + ((/ \(.+\)$/.exec(x.en) || [''])[0]) : x.en;
-      var tr = el('tr', 'row'); tr.appendChild(td((x.flag || '') + ' ' + wn, 'l')); tr.appendChild(td(x.s, 'l tkc'));
+      var tr = el('tr', 'row'); tr.appendChild(td((x.flag ? x.flag + '\u00a0' : '') + wn, 'l')); tr.appendChild(td(x.s, 'l tkc'));
       var pe = td(x.pe != null ? fmt(x.pe, 1) : '—', 'num'); if (x.pe != null && med) { pe.style.background = F.heat(-(x.pe / med - 1) * 2, 1); pe.style.color = '#fff' } tr.appendChild(pe);
       tr.appendChild(td(x.pb != null ? fmt(x.pb, 2) : '—', 'num')); tr.appendChild(td(x.ps != null ? fmt(x.ps, 2) : '—', 'num'));
       tr.appendChild(td(x.dy != null ? fmt(x.dy, 2) + '%' : '—', 'num')); tr.appendChild(F.chg(x.ch)); tr.appendChild(F.chg(x.rytd, 1));
@@ -466,7 +466,7 @@ F.GC_TABS.WB = function(box, d){
   if (!rows.length) { box.appendChild(el('div', 'empty', TX('gc_wait'))); return }
   var tb = table(cols(TX('wb_cols'), [0]));
   rows.forEach(function(r){
-    var tr = el('tr', 'row'); tr.appendChild(td(r.flag + ' ' + r.name, 'l'));
+    var tr = el('tr', 'row'); tr.appendChild(td((r.flag ? r.flag + '\u00a0' : '') + r.name, 'l'));
     [r.y2, r.y5, r.y10, r.y30].forEach(function(v){ tr.appendChild(td(v != null ? num(v, 2) + '%' : '—', 'num')) });
     tr.appendChild(bpTd(bp(r.y10, r.w10), true));
     tr.appendChild(bpTd(us && r.c !== 'US' ? bp(r.y10, us.y) : null)); tr.appendChild(bpTd(de && r.c !== 'DE' ? bp(r.y10, de.y) : null));
@@ -536,7 +536,7 @@ F.GC_TABS.MMR = function(box, d){
   if (!mm.length) { box.appendChild(el('div', 'empty', TX('mmr_wait'))); return }
   var tb = table(cols(TX('mmr_cols'), [0, 1]));
   mm.forEach(function(x){
-    var tr = el('tr'); tr.appendChild(td(x.k, 'l tkc')); tr.appendChild(td((CURVE_FLAG[x.c] || '') + ' ' + (I.ru ? x.ru || x.en : I.country(x.c, x.en)), 'l'));
+    var tr = el('tr'); tr.appendChild(td(x.k, 'l tkc')); tr.appendChild(td((CURVE_FLAG[x.c] ? CURVE_FLAG[x.c] + '\u00a0' : '') + (I.ru ? x.ru || x.en : I.country(x.c, x.en)), 'l'));
     tr.appendChild(td(num(x.v, 3) + '%', 'num')); tr.appendChild(bpTd(x.prev != null ? bp(x.v, x.prev) : null, true));
     var cb = (d.cb || []).filter(function(z){ return z.c === (CB_OF[x.c] || x.c) })[0];
     tr.appendChild(td(cb ? num(cb.rate, 2) + '%' : '—', 'num')); tr.appendChild(bpTd(cb ? bp(x.v, cb.rate) : null));
@@ -556,24 +556,26 @@ F.GC_TABS.SRCH = function(box){
   clear(box);
   $('gc-title').textContent = TX('srch_title'); $('gc-sub').textContent = '';
   var f = el('form', 'frm'); f.autocomplete = 'off';
-  ['Bill', 'Note', 'Bond'].forEach(function(k){ var b = el('button', 'chipbtn' + (srch.type === k ? ' on' : ''), k); b.type = 'button'; b.onclick = function(){ srch.type = k; F.GC_TABS.SRCH(box) }; f.appendChild(b) });
+  var tn = TX('srch_types');
+  ['Bill', 'Note', 'Bond'].forEach(function(k){ var b = el('button', 'chipbtn' + (srch.type === k ? ' on' : ''), tn[k] || k); b.type = 'button'; b.onclick = function(){ srch.type = k; F.GC_TABS.SRCH(box) }; f.appendChild(b) });
   var inp = el('input', 't'); inp.placeholder = TX('srch_ph'); inp.value = srch.q; inp.style.width = '150px'; f.appendChild(inp);
   box.appendChild(f);
+  var note = el('div', 'note'); note.style.display = 'none'; box.appendChild(note);
   var out = el('div'); box.appendChild(out); F.loading(out);
   var rows = null, today = new Date().toISOString().slice(0, 10), recent = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
   var paint = function(){
     if (!rows) return;
     clear(out);
     var list = rows.filter(function(x){
-      return x.security_type === srch.type && (!srch.q || (x.cusip + ' ' + x.security_term + (x.inflation_index_security ? ' TIPS' : '') + (x.floating_rate ? ' FRN' : '')).toUpperCase().indexOf(srch.q) >= 0);
+      return x.security_type === srch.type && (!srch.q || (x.cusip + ' ' + x.security_term + ' ' + termName(x.security_term) + (x.inflation_index_security ? ' TIPS' : '') + (x.floating_rate ? ' FRN' : '')).toUpperCase().indexOf(srch.q) >= 0);
     });
-    var K0 = window.CH.theme(), PAL = [K0.cyan, K0.blue, K0.warm, K0.violet, K0.up, K0.down, '#f472b6', '#e07a3c', '#8b95a7'], terms = {};
+    var K0 = window.CH.theme(), PAL = [K0.cyan, K0.blue, K0.warm, K0.violet, K0.up, K0.down, '#f472b6', '#e07a3c', '#8b95a7'], terms = {}, days = {};
     list.forEach(function(x){
       var y = x.high_yield != null ? x.high_yield : x.high_investment_rate != null ? x.high_investment_rate : x.high_discnt_rate; if (y == null) return;
-      var t = String(x.security_term).replace(/\s*\(.*\)$/, '') + (x.inflation_index_security ? ' TIPS' : '') + (x.floating_rate ? ' FRN' : '');
-      (terms[t] = terms[t] || []).push([Date.parse(x.auction_date + 'T00:00:00Z') / 1000, y]);
+      var raw = String(x.security_term).replace(/\s*\(.*\)$/, ''), t = termName(raw) + (x.inflation_index_security ? ' TIPS' : '') + (x.floating_rate ? ' FRN' : '');
+      days[t] = termDays(raw); (terms[t] = terms[t] || []).push([Date.parse(x.auction_date + 'T00:00:00Z') / 1000, y]);
     });
-    var tk = Object.keys(terms).filter(function(k){ return terms[k].length >= 2 }).sort(function(a, b){ return termDays(a) - termDays(b) }).slice(0, 9);
+    var tk = Object.keys(terms).filter(function(k){ return terms[k].length >= 2 }).sort(function(a, b){ return days[a] - days[b] }).slice(0, 9);
     if (tk.length) {
       var sr = tk.map(function(k, i){ var p = terms[k].sort(function(a, b){ return a[0] - b[0] }); return {name: k, color: PAL[i % PAL.length], t: p.map(function(z){ return z[0] }), v: p.map(function(z){ return z[1] }), width: 1.6} });
       var bl = F.h4(out, TX('ch_auct')), c = el('div', 'cv'); c.style.flex = 'none'; c.style.height = '260px'; bl.appendChild(c);
@@ -581,7 +583,7 @@ F.GC_TABS.SRCH = function(box){
     }
     var tb = table(cols(TX('srch_cols'), [0, 1]));
     list.slice(0, 200).forEach(function(x){
-      var tr = el('tr'), term = x.security_term + (x.inflation_index_security ? ' TIPS' : '') + (x.floating_rate ? ' FRN' : '') + (x.reopening ? ' ' + TX('srch_reopen') : '');
+      var tr = el('tr'), term = termName(x.security_term) + (x.inflation_index_security ? ' TIPS' : '') + (x.floating_rate ? ' FRN' : '') + (x.reopening ? ' ' + TX('srch_reopen') : '');
       tr.appendChild(td(x.cusip, 'l tkc')); tr.appendChild(td(term, 'l'));
       tr.appendChild(td(dmy(x.auction_date), 'num')); tr.appendChild(td(x.issue_date ? dmy(x.issue_date) : '—', 'num')); tr.appendChild(td(x.maturity_date ? dmy(x.maturity_date) : '—', 'num'));
       var y = x.high_yield != null ? x.high_yield : x.high_investment_rate != null ? x.high_investment_rate : x.high_discnt_rate;
@@ -598,10 +600,13 @@ F.GC_TABS.SRCH = function(box){
   inp.oninput = function(){ srch.q = inp.value.trim().toUpperCase(); paint() };
   F.page('auctions.json', 1800).then(function(d){
     rows = (d && d.rows) || [];
-    $('gc-sub').textContent = d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) : '';
+    var last = rows.reduce(function(m, x){ return x.auction_date > m ? x.auction_date : m }, '');
+    $('gc-sub').textContent = [last ? TX('srch_asof', dmy(last)) : '', d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) : ''].filter(Boolean).join(' · ');
+    if (last && Date.now() - Date.parse(last + 'T00:00:00Z') > 21 * 864e5) { note.textContent = TX('srch_stale', dmy(last)); note.style.display = '' }
     paint();
   }).catch(function(){ clear(out); out.appendChild(el('div', 'empty', TX('srch_wait'))) });
 };
+function termName(t){ var u = TX('srch_units'); return u && u.Week !== '-Week' ? String(t).replace(/(\d+)-(Day|Week|Month|Year)/g, function(_, n, k){ return n + u[k] }) : t }
 function termDays(t){ var m = /(\d+)-(Day|Week|Month|Year)/.exec(t), extra = /Year (\d+)-Month/.exec(t); if (!m) return 1e9; return +m[1] * {Day: 1, Week: 7, Month: 30.4, Year: 365.25}[m[2]] + (extra ? +extra[1] * 30.4 : 0) }
 function openGcTab(tab, arg){ gcArg = arg ? String(arg).trim().toUpperCase().split(/\s+/)[0] : gcArg; if (arg && tab === 'BTMM') store('btmm_c', gcArg); F.openGc(tab) }
 

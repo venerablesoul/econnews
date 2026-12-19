@@ -38,11 +38,18 @@ function spark(vals, color, w, h){
   svgEl('circle', {cx: (last[0] / n * (w - 2) + 1).toFixed(1), cy: (h - 2 - (last[1] - lo) / span * (h - 4)).toFixed(1), r: 1.8, fill: color || '#6ea8ff'}, s);
   return s;
 }
+var CITY_XL = {'Boston': ['Бостон', '波士顿', 'بوسطن'], 'Colorado': ['Колорадо', '科罗拉多', 'كولورادو'], 'Dubai': ['Дубай', '迪拜', 'دبي'],
+  'Florida': ['Флорида', '佛罗里达', 'فلوريدا'], 'Geneva': ['Женева', '日内瓦', 'جنيف'], 'London': ['Лондон', '伦敦', 'لندن'],
+  'Los Angeles': ['Лос-Анджелес', '洛杉矶', 'لوس أنجلوس'], 'New York': ['Нью-Йорк', '纽约', 'نيويورك'], 'Paris': ['Париж', '巴黎', 'باريس'],
+  'Silicon Valley': ['Кремниевая долина', '硅谷', 'وادي السيليكون'], 'Texas': ['Техас', '得克萨斯', 'تكساس'], 'Washington': ['Вашингтон', '华盛顿', 'واشنطن'],
+  'Zurich': ['Цюрих', '苏黎世', 'زيورخ'], 'Chicago': ['Чикаго', '芝加哥', 'شيكاغو'], 'Las Vegas': ['Лас-Вегас', '拉斯维加斯', 'لاس فيغاس']};
+function cityName(c){ var x = CITY_XL[c], k = {ru: 0, zh: 1, ar: 2}[I.lang]; return x && k != null ? x[k] : c || '' }
+function usd0(v){ return Math.abs(v) >= 1e6 ? money(v) : '$' + num(Math.round(v), 0) }
 function meter(frac, color, label){
-  var w = el('div', 'meter'); w.style.cssText = 'position:relative;height:14px;min-width:90px;background:var(--card2);border-radius:3px;overflow:hidden';
+  var w = el('div', 'meter'); w.style.cssText = 'position:relative;height:14px;min-width:76px;background:var(--line);border-radius:3px;overflow:hidden;line-height:14px;text-align:left';
   var f = el('div'); f.style.cssText = 'position:absolute;left:0;top:0;bottom:0;width:' + Math.max(0, Math.min(100, frac * 100)).toFixed(1) + '%;background:' + (color || '#6ea8ff') + ';opacity:.85';
   w.appendChild(f);
-  if (label != null) { var t = el('span', null, label); t.style.cssText = 'position:relative;padding:0 5px;font-size:11px;line-height:14px;color:#e9edf3;font-variant-numeric:tabular-nums'; w.appendChild(t) }
+  if (label != null) { var t = el('span', null, label); t.style.cssText = 'position:absolute;left:0;top:0;padding:0 5px;font-size:11px;line-height:14px;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.8);font-variant-numeric:tabular-nums;white-space:nowrap'; w.appendChild(t) }
   return w;
 }
 function tdNode(node, cl){ var c = el('td', cl || null); c.appendChild(node); return c }
@@ -157,7 +164,7 @@ function drawPred(box, st, seq){
     list.forEach(function(e){
       var b = el('div', 'blk'); b.style.margin = '0';
       var h = el('h4', null, e.t); if (e.u) { h.appendChild(document.createTextNode(' ')); h.appendChild(out(e.u)) } b.appendChild(h);
-      var meta = [e.src, e.end ? TX('ad_closes', F.dmy(e.end.slice(0, 10))) : '', e.v24 != null ? TX('ad_vol24', money(e.v24)) : '', e.vol != null ? TX('ad_vol_all', money(e.vol)) : ''].filter(Boolean).join(' · ');
+      var meta = [e.src, e.end ? TX('ad_closes', F.dmy(e.end.slice(0, 10))) : '', e.v24 != null ? TX('ad_vol24', usd0(e.v24)) : '', e.vol != null ? TX('ad_vol_all', usd0(e.vol)) : ''].filter(Boolean).join(' · ');
       var m = el('div', 'sub', meta); m.style.cssText = 'color:var(--faint);font-size:12px;margin:-2px 0 6px'; b.appendChild(m);
       var tb = table(F.cols(TX('ad_pred_cols'), [0]));
       var top = e.o[0] ? e.o[0].p : 1;
@@ -165,7 +172,7 @@ function drawPred(box, st, seq){
         var tr = el('tr'); tr.appendChild(td(o.n, 'l'));
         tr.appendChild(tdNode(meter(o.p / Math.max(top, 0.01), o === e.o[0] ? '#2fbf71' : '#6ea8ff', num(o.p * 100, o.p < 0.1 ? 1 : 0) + '%')));
         tr.appendChild(td(o.ch == null ? '—' : pp(o.ch), 'num ' + cls(o.ch)));
-        tr.appendChild(td(o.v24 == null ? '—' : money(o.v24), 'num'));
+        tr.appendChild(td(o.v24 == null ? '—' : usd0(o.v24), 'num'));
         tb.body.appendChild(tr);
       });
       b.appendChild(tb.t);
@@ -356,7 +363,7 @@ function drawBizj(box, st, seq){
     var fs = (d && d.fields) || [];
     upd(d, d && d.source);
     if (!fs.length) return empty(box);
-    var a = String(st.arg || '').toUpperCase(); if (a) { var hit = fs.filter(function(f){ return f.id === a || f.name.toUpperCase().indexOf(a) >= 0 || f.city.toUpperCase().indexOf(a) >= 0 })[0]; if (hit) { bizj.id = hit.id; keep('ad_bizj', bizj) } st.arg = '' }
+    var a = String(st.arg || '').toUpperCase(); if (a) { var hit = fs.filter(function(f){ return f.id === a || f.name.toUpperCase().indexOf(a) >= 0 || f.city.toUpperCase().indexOf(a) >= 0 || cityName(f.city).toUpperCase().indexOf(a) >= 0 })[0]; if (hit) { bizj.id = hit.id; keep('ad_bizj', bizj) } st.arg = '' }
     var now = 0, d7 = 0; fs.forEach(function(f){ now += f.now || 0; d7 += f.d7 || 0 });
     var top = fs.slice().sort(function(x, y){ return (y.now || 0) - (x.now || 0) })[0];
     var bar = el('div', 'frm'); box.appendChild(bar);
@@ -374,7 +381,7 @@ function drawBizj(box, st, seq){
     tr0.appendChild(td('', 'num')); tr0.appendChild(td('', 'num')); tr0.appendChild(td('')); tr0.appendChild(td('', 'num')); tb.body.appendChild(tr0);
     fs.slice().sort(function(x, y){ return (y.now || 0) - (x.now || 0) || (y.d7 || 0) - (x.d7 || 0) }).forEach(function(f){
       var tr = clickRow(el('tr', 'row' + (f.id === bizj.id ? ' me' : '')), function(){ bizj.id = f.id; keep('ad_bizj', bizj); drawBizj(clear(box), st, seq) });
-      tr.appendChild(capt(td(f.name, 'l'), f.id)); tr.appendChild(td(f.city, 'l')); tr.appendChild(td(f.now == null ? '—' : fmt(f.now, 0), 'num'));
+      tr.appendChild(capt(td(f.name, 'l'), f.id)); tr.appendChild(td(cityName(f.city), 'l')); tr.appendChild(td(f.now == null ? '—' : fmt(f.now, 0), 'num'));
       tr.appendChild(td(f.d1 == null ? '—' : num(f.d1, 1), 'num')); tr.appendChild(td(f.d7 == null ? '—' : num(f.d7, 1), 'num'));
       var vs = f.d7 ? (f.now / f.d7 - 1) * 100 : null; tr.appendChild(td(vs == null ? '—' : pct(vs, 0), 'num ' + cls(vs)));
       tr.appendChild(td(f.mx == null ? '—' : fmt(f.mx, 0), 'num')); tr.appendChild(tdNode(makers(f.mk)));
