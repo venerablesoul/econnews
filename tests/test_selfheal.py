@@ -432,6 +432,37 @@ class Loop(GitHubCase):
             news_bot.mark_hung("jets", now=200.0)
             self.assertEqual(os.environ["BOT_HUNG"], "grid:99999999999,jets:%d" % (200 + news_bot.HUNG_SKIP_H * 3600), "old entries drop out")
 
+    def test_a_slow_collector_is_left_behind_and_skipped(self):
+        import types
+        gate, ran = threading.Event(), []
+
+        def stuck(now):
+            gate.wait(5)
+            return 1
+        fakes = {"perf": types.SimpleNamespace(build=stuck), "moex": types.SimpleNamespace(build=lambda now: ran.append("moex") or 2)}
+        real, here = __import__, os.path.dirname(os.path.abspath(news_bot.__file__))
+
+        def imp(name, *a, **k):
+            if name in fakes:
+                return fakes[name]
+            if name != "news_bot" and os.path.isfile(os.path.join(here, name + ".py")):
+                return types.SimpleNamespace(build=lambda now: 0)
+            return real(name, *a, **k)
+        try:
+            with clean_env(), mock.patch.dict(os.environ, {"COMPANIES": "yes"}), mock.patch("builtins.__import__", side_effect=imp), \
+                    mock.patch.dict(news_bot.STEP_LIMIT_S, {"perf": 0.3}):
+                t0 = time.monotonic()
+                out = news_bot.update_extras(datetime(2026, 12, 19, 8, tzinfo=timezone.utc))
+                self.assertLess(time.monotonic() - t0, 3)
+                self.assertIn("perf", news_bot.hung_list())
+                self.assertEqual(ran, ["moex"], "the next sources still run")
+                self.assertIn("MOEX: 2", out)
+        finally:
+            gate.set()
+        self.assertEqual(news_bot.run_limited(lambda: 5, 1), 5)
+        with self.assertRaises(ValueError):
+            news_bot.run_limited(lambda: (_ for _ in ()).throw(ValueError("bad")), 1)
+
     def test_restart_falls_back_to_exiting(self):
         with clean_env(), mock.patch.object(news_bot.os, "execv", side_effect=OSError("no exec")), \
                 mock.patch.object(news_bot.os, "_exit", side_effect=SystemExit("exited")) as ex:

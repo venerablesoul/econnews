@@ -1626,6 +1626,26 @@ def run(dry=False):
 
 STEP = {"mod": None}
 HUNG_SKIP_H = 6
+STEP_LIMIT_S = {"universe": 900}
+STEP_LIMIT_DEFAULT_S = 600
+
+
+def run_limited(fn, limit):
+    box = {}
+
+    def go():
+        try:
+            box["n"] = fn()
+        except BaseException as e:
+            box["e"] = e
+    t = threading.Thread(target=go, name="collector", daemon=True)
+    t.start()
+    t.join(limit)
+    if t.is_alive():
+        raise TimeoutError(f"still running after {limit:g} s")
+    if "e" in box:
+        raise box["e"]
+    return box.get("n")
 
 
 def hung_list():
@@ -1683,9 +1703,12 @@ def update_extras(now, dry=False):
             continue
         STEP["mod"] = mod
         try:
-            n = __import__(mod).build(now)
+            n = run_limited(lambda: __import__(mod).build(now), STEP_LIMIT_S.get(mod, STEP_LIMIT_DEFAULT_S))
             if n:
                 parts.append(f"{label}: {n}")
+        except TimeoutError as e:
+            mark_hung(mod)
+            print(f"  ! {label} ({mod}.py): {e} — left behind and skipped for {HUNG_SKIP_H} h")
         except Exception as e:
             print(f"  ! {label} ({mod}.py): {type(e).__name__}: {e}"[:200])
         finally:

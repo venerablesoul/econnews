@@ -143,6 +143,68 @@ def parse_nasdaq(payloads):
 
 
 US_COLS = ["s", "n", "px", "ch", "mc", "v", "sec", "ind", "x", "co"]
+SEC_LISTED_URL = "https://www.sec.gov/files/company_tickers_exchange.json"
+YQ_URL = "https://query2.finance.yahoo.com/v7/finance/quote?symbols={syms}&crumb={crumb}"
+EXCH = ("NASDAQ", "NYSE", "AMEX")
+
+
+def sec_listed(payload, exchange="NYSE"):
+    ix = {k: i for i, k in enumerate((payload or {}).get("fields") or [])}
+    out = {}
+    if not all(k in ix for k in ("ticker", "name", "exchange")):
+        return out
+    for r in (payload or {}).get("data") or []:
+        s = str(r[ix["ticker"]] or "").strip().upper().replace("-", ".")
+        if r[ix["exchange"]] == exchange and US_SYM.match(s) and s not in out:
+            out[s] = str(r[ix["name"]] or "").strip()
+    return out
+
+
+def yahoo_quotes(symbols, get_json, size=150):
+    out = {}
+    for i in range(0, len(symbols), size):
+        part = ",".join(s.replace(".", "-") for s in symbols[i:i + size])
+        try:
+            d = get_json(part)
+        except Exception as e:
+            print(f"  ! Yahoo quotes ({symbols[i]}…): {type(e).__name__}: {e}"[:200])
+            continue
+        for q in ((d or {}).get("quoteResponse") or {}).get("result") or []:
+            if q.get("symbol"):
+                out[str(q["symbol"]).replace("-", ".")] = q
+    return out
+
+
+def quote_rows(quotes, names, x="NYSE"):
+    out = []
+    for s, name in names.items():
+        q = quotes.get(s)
+        if not q or q.get("quoteType") != "EQUITY":
+            continue
+        px = _num(q.get("regularMarketPrice"), 4)
+        n = NAME_TAIL.sub("", str(q.get("longName") or q.get("shortName") or name).strip())
+        if not px or NOT_STOCK.search(n):
+            continue
+        mc = _num(q.get("marketCap"))
+        out.append([s, n, px, _num(q.get("regularMarketChangePercent"), 2), round(mc) if mc else None, _num(q.get("regularMarketVolume")),
+                    None, None, x, None])
+    out.sort(key=lambda r: -(r[4] or 0))
+    return out
+
+
+def nyse_from_sec(now):
+    import company
+    import stocks
+    names = sec_listed(stocks._json(SEC_LISTED_URL, stocks.sec_headers(), timeout=40))
+    if len(names) < 500:
+        raise RuntimeError(f"SEC list has only {len(names)} NYSE tickers")
+    s = company.Session()
+    s.yahoo_login()
+    rows = quote_rows(yahoo_quotes(sorted(names), lambda part: s.json(
+        YQ_URL.format(syms=urllib.parse.quote(part, safe=","), crumb=urllib.parse.quote(s.crumb)), timeout=30)), names)
+    if len(rows) < len(names) * 0.5:
+        raise RuntimeError(f"Yahoo priced only {len(rows)} of {len(names)} NYSE tickers")
+    return rows
 
 
 def last_close(now):
@@ -178,7 +240,7 @@ def reprice_us(old, now, fetch=_get):
     return out
 
 
-def build_us(now, path, fetch=_get, max_age_h=0.25, retry_h=1.0):
+def build_us(now, path, fetch=_get, max_age_h=0.25, retry_h=1.0, nyse=nyse_from_sec):
     old = _load(path)
     if _fresh(path, now, max_age_h) or old.get("tried", "") > (now - timedelta(hours=retry_h)).isoformat():
         return 0
@@ -188,18 +250,39 @@ def build_us(now, path, fetch=_get, max_age_h=0.25, retry_h=1.0):
             payloads[x] = fetch(NASDAQ_URL.format(x=x), headers={"Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"})
         except Exception as e:
             print(f"  ! all US stocks ({x}): {type(e).__name__}: {e}"[:200])
-    rows = parse_nasdaq(payloads)
-    if len(rows) >= 1000:
-        _dump(path, {"updated": now.isoformat(), "source": "Nasdaq", "cols": US_COLS, "rows": rows})
-        return len(rows)
-    if not old.get("rows"):
+    got = parse_nasdaq(payloads)
+    answered = {x for x in EXCH if sum(1 for r in got if r[8] == x) >= 50}
+    got = [r for r in got if r[8] in answered]
+    if answered == set(EXCH) and len(got) >= 1000:
+        _dump(path, {"updated": now.isoformat(), "source": "Nasdaq", "cols": US_COLS, "rows": got})
+        return len(got)
+    rest = [r for r in old.get("rows") or [] if r and r[8] not in answered]
+    if not got and not rest:
         return 0
-    rows = reprice_us(old, now, fetch)
-    if rows:
-        _dump(path, {**old, "updated": now.isoformat(), "source": "Nasdaq · Yahoo Finance", "cols": US_COLS, "rows": rows, "tried": now.isoformat()})
-        return len(rows)
-    _dump(path, {**old, "tried": now.isoformat()})
-    return 0
+    src, added = {"Nasdaq"} if got else set(), []
+    if "NYSE" not in answered and not any(r[8] in ("NYSE", "AMEX") for r in rest):
+        try:
+            added = nyse(now) if nyse else []
+        except Exception as e:
+            print(f"  ! all US stocks, NYSE from SEC and Yahoo: {type(e).__name__}: {e}"[:200])
+    fresh = reprice_us({"rows": rest, "updated": old.get("updated", "")}, now, fetch) if rest else None
+    if not got and not added and not fresh:
+        _dump(path, {**old, "tried": now.isoformat()})
+        return 0
+    if fresh or added:
+        src.add("Yahoo Finance")
+    if added:
+        src.add("SEC")
+    seen, rows = set(), []
+    for r in got + added + (fresh or rest):
+        if r[0] not in seen:
+            seen.add(r[0])
+            rows.append(r)
+    rows.sort(key=lambda r: -(r[4] or 0))
+    order = ["Nasdaq", "SEC", "Yahoo Finance"]
+    _dump(path, {**old, "updated": now.isoformat(), "source": " · ".join(x for x in order if x in src or (x == "Nasdaq" and rest)),
+                 "cols": US_COLS, "rows": rows, "tried": now.isoformat()})
+    return len(rows)
 
 
 def _day(t, off):

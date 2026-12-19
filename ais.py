@@ -80,7 +80,7 @@ class WS:
             if len(head) > 16384:
                 raise ConnectionError("handshake too long")
         head, rest = head.split(b"\r\n\r\n", 1)
-        self.buf, self.pos = bytearray(rest), 0
+        self.buf, self.pos, self.until = bytearray(rest), 0, None
         lines = head.decode("latin-1").split("\r\n")
         if not lines[0].split(" ")[1:2] == ["101"]:
             raise ConnectionError("not upgraded: " + lines[0][:60])
@@ -91,6 +91,8 @@ class WS:
 
     def _read(self, n):
         while len(self.buf) - self.pos < n:
+            if self.until is not None and time.monotonic() > self.until:
+                raise TimeoutError("the stream is too slow")
             chunk = self.sock.recv(65536)
             if not chunk:
                 raise ConnectionError("closed")
@@ -213,6 +215,7 @@ def listen(api_key, seconds=LISTEN_S, url=URL, connect=WS, now=None):
     try:
         ws.send(json.dumps(subscription(api_key)))
         end = time.monotonic() + seconds
+        ws.until = end + 10
         while time.monotonic() < end:
             ws.sock.settimeout(max(0.5, end - time.monotonic()))
             try:

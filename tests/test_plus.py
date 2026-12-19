@@ -235,6 +235,72 @@ class Markets(unittest.TestCase):
             d = json.load(open(path, encoding="utf-8"))
             self.assertEqual((ok, d["source"], "tried" in d), (len(before), "Nasdaq", False))
 
+    def test_nyse_list_from_sec_priced_by_yahoo(self):
+        import universe
+        sec = {"fields": ["cik", "name", "ticker", "exchange"], "data": [
+            [19617, "JPMORGAN CHASE & CO", "JPM", "NYSE"], [1067983, "BERKSHIRE HATHAWAY INC", "BRK-B", "NYSE"],
+            [19617, "JPMORGAN CHASE & CO", "JPM-PC", "NYSE"], [320193, "Apple Inc.", "AAPL", "Nasdaq"], [1, "Spac", "SPCU", "NYSE"],
+            [2, "Odd", "XYZ", "OTC"]]}
+        names = universe.sec_listed(sec)
+        self.assertEqual(names, {"JPM": "JPMORGAN CHASE & CO", "BRK.B": "BERKSHIRE HATHAWAY INC", "SPCU": "Spac"})
+        asked = []
+
+        def get(part):
+            asked.append(part)
+            return {"quoteResponse": {"result": [
+                {"symbol": "JPM", "quoteType": "EQUITY", "regularMarketPrice": 301.5, "regularMarketChangePercent": 1.234, "marketCap": 8.3e11,
+                 "regularMarketVolume": 9.1e6, "longName": "JPMorgan Chase & Co."},
+                {"symbol": "BRK-B", "quoteType": "EQUITY", "regularMarketPrice": 512.0, "regularMarketChangePercent": -0.5, "marketCap": 1.1e12,
+                 "regularMarketVolume": 3e6, "longName": "Berkshire Hathaway Inc."},
+                {"symbol": "SPCU", "quoteType": "EQUITY", "regularMarketPrice": 10.0, "longName": "Some Acquisition Corp Units"}]}}
+        q = universe.yahoo_quotes(sorted(names), get, size=2)
+        self.assertEqual(asked, ["BRK-B,JPM", "SPCU"])
+        rows = universe.quote_rows(q, names)
+        self.assertEqual([r[0] for r in rows], ["BRK.B", "JPM"], "units are not shares")
+        self.assertEqual(rows[1], ["JPM", "JPMorgan Chase & Co.", 301.5, 1.23, 830000000000, 9100000.0, None, None, "NYSE", None])
+
+    def test_missing_nyse_is_filled_and_a_partial_nasdaq_answer_keeps_the_rest(self):
+        import universe
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "us.json")
+            universe.build_us(NOW, path, lambda url, headers=None, **k: nasdaq_payload(
+                urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["exchange"][0], 600))
+            d = json.load(open(path, encoding="utf-8"))
+            d["rows"] = [r for r in d["rows"] if r[8] == "NASDAQ"]
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+            nasdaq_only = len(d["rows"])
+
+            def down(url, headers=None, **k):
+                if "nasdaq.com" in url:
+                    raise TimeoutError("The read operation timed out")
+                return spark_payload(url)
+            nyse = [["JPM", "JPMorgan Chase & Co.", 301.5, 1.23, 9e14, 9.1e6, None, None, "NYSE", None]]
+            fri = datetime(2026, 12, 18, 16, tzinfo=timezone.utc)
+            n = universe.build_us(fri, path, down, nyse=lambda now: nyse)
+            d = json.load(open(path, encoding="utf-8"))
+            self.assertEqual(n, nasdaq_only + 1)
+            self.assertEqual(d["rows"][0], nyse[0], "largest first")
+            self.assertEqual(d["source"], "Nasdaq · SEC · Yahoo Finance")
+            called = []
+            later = fri + timedelta(hours=2)
+
+            def partial(url, headers=None, **k):
+                x = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("exchange", [None])[0]
+                if x == "nasdaq":
+                    return nasdaq_payload("nasdaq", 600)
+                if x:
+                    raise TimeoutError("timed out")
+                called.append(url)
+                return spark_payload(url)
+            n = universe.build_us(later, path, partial, nyse=lambda now: self.fail("NYSE rows are already there"))
+            d = json.load(open(path, encoding="utf-8"))
+            by = {r[0]: r for r in d["rows"]}
+            self.assertEqual(by["JPM"][2], 105.0, "kept and repriced")
+            self.assertEqual(by[tick("nasdaq", 10)][2], 20.25, "fresh from Nasdaq")
+            self.assertEqual(d["source"], "Nasdaq · Yahoo Finance")
+            self.assertTrue(called and all("JPM" in u for u in called), "only the rows Nasdaq did not give are repriced")
+
     def test_only_shares_in_the_us_list(self):
         import universe
         rows = [("AAPL", "Apple Inc. Common Stock"), ("GOOG", "Alphabet Inc. Class C Capital Stock"), ("TSM", "Taiwan Semiconductor Manufacturing Company Ltd. "
