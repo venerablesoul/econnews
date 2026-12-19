@@ -49,8 +49,9 @@ export async function cmdPred(env, chat) {
   if (!ev.length) return send(env, chat, X.t("rates_none"));
   const pick = ev.slice().sort((a, b) => (b.v24 || 0) - (a.v24 || 0)).slice(0, 8);
   const pp = (v) => (num(v) && Math.round(v * 100) ? ` (${signed(X, v * 100, 0)})` : "");
+  const three = (e) => e.lad ? e.o.map((o, i) => [Math.abs(o.p - 0.5), i]).sort((a, b) => a[0] - b[0]).slice(0, 3).map((x) => x[1]).sort((a, b) => a - b).map((i) => e.o[i]) : e.o.slice(0, 3);
   const rows = pick.map((e) => `<b>${esc(e.t)}</b> · ${esc(e.src)}\n` +
-    e.o.slice(0, 3).map((o, i) => `${esc(o.n)} ${i ? "" : "<b>"}${X.fmt(o.p * 100, 0)}%${i ? "" : "</b>"}${pp(o.ch)}`).join(" · "));
+    three(e).map((o, i) => { const b = !e.lad && !i; return `${esc(o.n)} ${b ? "<b>" : ""}${X.fmt(o.p * 100, 0)}%${b ? "</b>" : ""}${pp(o.ch)}`; }).join(" · "));
   return send(env, chat, X.t("alt_pred_head") + "\n\n" + rows.join("\n\n"), btn(env, chat, "PRED"));
 }
 

@@ -472,6 +472,20 @@ def financials_from_facts(facts, years=5, quarters=8):
 
 
 _CIK = {}
+PREDECESSOR_CIK = {"XOM": [34088]}
+
+
+def merge_facts(new, old):
+    out = {**(new or {}), "facts": {}}
+    for src in (old or {}, new or {}):
+        for tax, concepts in ((src.get("facts") or {}).items()):
+            dst = out["facts"].setdefault(tax, {})
+            for name, c in concepts.items():
+                d = dst.setdefault(name, {**c, "units": {}})
+                for unit, rows in (c.get("units") or {}).items():
+                    d["units"].setdefault(unit, []).extend(rows)
+    out["entityName"] = (new or {}).get("entityName") or (old or {}).get("entityName", "")
+    return out
 
 
 def cik_for(t, sec_headers):
@@ -495,7 +509,8 @@ def update_financials(tickers, now, limit=4, max_age_days=7):
         path = os.path.join(FIN_DIR, t + ".json")
         try:
             with open(path, encoding="utf-8") as f:
-                upd = json.load(f).get("updated", "")
+                old = json.load(f)
+            upd = "" if t in PREDECESSOR_CIK and not old.get("annual") else old.get("updated", "")
         except (FileNotFoundError, ValueError):
             upd = ""
         ages.append((upd, t))
@@ -509,7 +524,13 @@ def update_financials(tickers, now, limit=4, max_age_days=7):
             cik = cik_for(t, h)
             if not cik:
                 continue
-            fin = financials_from_facts(_json(SEC_FACTS_URL.format(cik=cik), h, timeout=60))
+            facts = _json(SEC_FACTS_URL.format(cik=cik), h, timeout=60)
+            for old in PREDECESSOR_CIK.get(t, []):
+                try:
+                    facts = merge_facts(facts, _json(SEC_FACTS_URL.format(cik=old), h, timeout=60))
+                except Exception as e:
+                    print(f"  ! financials {t}, earlier filer {old}: {type(e).__name__}: {e}"[:200])
+            fin = financials_from_facts(facts)
             fin.update({"s": t, "cik": cik, "updated": now.isoformat()})
             with open(os.path.join(FIN_DIR, t + ".json"), "w", encoding="utf-8") as f:
                 json.dump(fin, f, ensure_ascii=False, separators=(",", ":"))

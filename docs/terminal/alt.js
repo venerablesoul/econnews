@@ -319,12 +319,13 @@ function drawTsa(box, st, seq){
     var b1 = block(box, TX('ad_ts_chart'));
     timeBars(b1, 220, [{type: 'line', name: TX('ad_ts_this'), color: '#e0b23c', x: t, y: cur, width: 2}, {type: 'line', name: TX('ad_ts_last'), color: '#6ea8ff', x: t, y: prev, dash: [5, 4]}],
       {zero: false, yf: function(v){ return window.CH.compact(v) }});
-    var mon = {}, mo = [];
-    days.forEach(function(x){ var m = x[0].slice(0, 7); if (!mon[m]) { mon[m] = 0; mo.push(m) } mon[m] += x[1] });
+    var mo = [];
+    days.forEach(function(x){ var m = x[0].slice(0, 7); if (mo.indexOf(m) < 0) mo.push(m) });
+    var mavg = function(m, upto){ var s = 0, n = 0; days.forEach(function(x){ if (x[0].slice(0, 7) === m && (!upto || +x[0].slice(8) <= upto)) { s += x[1]; n++ } }); return n ? s / n : null };
     var rows = mo.slice(-13).map(function(m){
-      var p = (+m.slice(0, 4) - 1) + m.slice(4), full = Object.keys(by).filter(function(x){ return x.slice(0, 7) === m }).length;
-      return {label: monthLabel(m), full: m + (full < 28 && m === last.slice(0, 7) ? ' · ' + TX('ad_ts_partial', full) : ''), values: [mon[m], mon[p] != null && m !== last.slice(0, 7) ? mon[p] : null],
-        fmt: function(v){ return fmt(v, 0) }};
+      var p = (+m.slice(0, 4) - 1) + m.slice(4), cur = m === last.slice(0, 7), n = days.filter(function(x){ return x[0].slice(0, 7) === m }).length;
+      var upto = cur ? +last.slice(8) : 0, pv = mo.indexOf(p) >= 0 ? mavg(p, upto) : null;
+      return {label: monthLabel(m), full: m + (cur && n < 28 ? ' · ' + TX('ad_ts_partial', n) : ''), values: [mavg(m), pv], fmt: function(v){ return fmt(v, 0) }};
     });
     var b2 = block(box, TX('ad_ts_months'));
     b2.appendChild(F.svgBars(rows, ['a', 'b'], ['#e0b23c', '#6ea8ff'], 190, {names: [TX('ad_ts_this'), TX('ad_ts_last')], yfmt: function(v){ return window.CH.compact(v) }}));

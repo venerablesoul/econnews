@@ -203,7 +203,16 @@ class JetsTest(unittest.TestCase):
         teb = next(a for a in d["fields"] if a["id"] == "KTEB")
         self.assertEqual(len(teb["h"]), 1)
         self.assertEqual(teb["now"], 8)
-        self.assertEqual(len(d["total"]), 1)
+        self.assertEqual([x[1] for x in d["total"]], [8 * len(jets.AIRFIELDS)] * 2, "an hour's gap takes the nearest reading")
+        for h in (2, 3):
+            jets.build(NOW + timedelta(hours=h), path=p, fetch=half)
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        self.assertEqual(len(d["total"]), 3, "after more than two hours without a reading that hour is left out")
+
+    def test_live_file_total(self):
+        d = {"fields": [{"id": "A", "h": [[0, 1], [3600, 2], [7200, 3]]}, {"id": "B", "h": [[0, 5], [7200, 6]]}, {"id": "C", "h": [[0, 9]]}]}
+        self.assertEqual(jets.total(d["fields"], 7200 + 86399), {0: 6, 3600: 7, 7200: 9}, "a field silent for a day is not live")
 
 
 class ShortVolTest(unittest.TestCase):
@@ -345,8 +354,11 @@ class GridTest(unittest.TestCase):
                 return self.payload(fuel)
             if q.get("end"):
                 return self.payload([r for r in reg if r["respondent"] == "US48" and r["type"] == "D"][:200])
+            who, types, start = set(q["facets[respondent][]"]), set(q["facets[type][]"]), q["start"][0]
+            rows = [r for r in reg if r["respondent"] in who and r["type"] in types and r["period"] >= start]
+            self.assertLessEqual(len(rows), 5000, "one page per request")
             off, n = int(q["offset"][0]), int(q["length"][0])
-            return self.payload(reg[off:off + n])
+            return self.payload(rows[off:off + n])
         os.environ["EIA_API_KEY"] = "k"
         try:
             p = tmpfile("grid.json")
@@ -354,13 +366,14 @@ class GridTest(unittest.TestCase):
         finally:
             del os.environ["EIA_API_KEY"]
         self.assertTrue(all("api_key=k" in u for u in urls))
-        self.assertEqual(sum(1 for u in urls if "region-data" in u and "end=" not in u), 2)
+        self.assertEqual(sum(1 for u in urls if "region-data" in u and "end=" not in u), 3)
+        self.assertEqual(len(urls), 5)
         with open(p, encoding="utf-8") as f:
             d = json.load(f)
         self.assertEqual(d["us48"]["h"][-1][1:], [400000, 400005])
         self.assertEqual(len(d["regions"]), len(grid.REGIONS) - 1)
         tx = next(r for r in d["regions"] if r["id"] == "TEX")
-        self.assertEqual((tx["d"], tx["wk"]), (30000, 30000 + 168))
+        self.assertEqual((tx["d"], tx["df"], tx["wk"]), (30000, 30005, 30000 + 168))
         mix = {f["id"]: f for f in d["mix"]["fuels"]}
         self.assertEqual(mix["NG"]["v"], 180000)
         self.assertEqual(mix["BAT"]["v"], -300)
@@ -373,6 +386,19 @@ class GridTest(unittest.TestCase):
 
 
 class PredTest(unittest.TestCase):
+    def test_threshold_ladder_keeps_the_informative_rows(self):
+        e = {"event_ticker": "KXFED-27JAN", "title": "Fed funds rate after Jan 2027 meeting?",
+             "markets": [{"yes_sub_title": f"Above {x:.2f}%", "status": "active", "yes_bid_dollars": f"{p - 0.005:.3f}", "yes_ask_dollars": f"{p + 0.005:.3f}"}
+                         for x, p in [(0, 0.995), (0.25, 0.995), (3.25, 0.99), (3.5, 0.95), (3.75, 0.6), (4.0, 0.2), (4.25, 0.03), (4.5, 0.01), (4.75, 0.005)]]}
+        r = pred.kalshi_event(e, "KXFED", "fed")
+        self.assertEqual(r["lad"], 1)
+        self.assertEqual([o["n"] for o in r["o"]], ["Above 3.25%", "Above 3.50%", "Above 3.75%", "Above 4.00%", "Above 4.25%", "Above 4.50%"])
+        plain = pred.kalshi_event({"event_ticker": "X", "title": "Fed decision?", "markets": [
+            {"yes_sub_title": n, "status": "active", "yes_bid_dollars": b, "yes_ask_dollars": a} for n, b, a in
+            (("Hold", "0.15", "0.17"), ("Hike 25bps", "0.81", "0.82"), ("Cut 25bps", "0.00", "0.01"), ("Hike >25bps", "0.01", "0.02"))]}, "X", "fed")
+        self.assertNotIn("lad", plain)
+        self.assertEqual(plain["o"][0]["n"], "Hike 25bps")
+
     POLY = [{"id": "16084", "slug": "fed-decision-in-january", "title": "Fed decision in January?", "endDate": "2027-01-27T12:00:00Z",
              "volume": 1.2e8, "volume24hr": 3.4e6, "liquidity": 2e6, "markets": [
                  {"question": "Fed decreases interest rates by 25 bps after January 2027 meeting?", "groupItemTitle": "25 bps decrease",

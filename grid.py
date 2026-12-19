@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import os
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -49,10 +51,20 @@ def _q(key, route, facets, start, end=None, offset=0, length=5000):
     return EIA + route + "/data/?" + urllib.parse.urlencode(q)
 
 
-def _get(url, timeout=60):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
+def _get(url, timeout=120, tries=2):
+    for i in range(tries):
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            body = e.read()[:200].decode("utf-8", "replace") if hasattr(e, "read") else ""
+            if i + 1 >= tries or e.code < 500:
+                raise RuntimeError(f"HTTP {e.code}: {body}") from None
+        except (TimeoutError, OSError):
+            if i + 1 >= tries:
+                raise
+        time.sleep(5)
 
 
 def _rows(payload):
@@ -128,12 +140,26 @@ def build(now=None, path=OUT, fetch=_get, max_age_h=0.9):
         return 0
     start = (now - timedelta(days=DAYS)).strftime("%Y-%m-%dT%H")
     ly = now - timedelta(days=364)
+    regions = [r[0] for r in REGIONS[1:]]
     try:
-        dem = demand(fetch_all(fetch, key, "region-data", [("respondent", [r[0] for r in REGIONS]), ("type", ["D", "DF"])], start))
+        dem = demand(fetch_all(fetch, key, "region-data", [("respondent", ["US48"]), ("type", ["D", "DF"])], start))
+        reg = demand(fetch_all(fetch, key, "region-data", [("respondent", regions), ("type", ["D"])], start))
+    except Exception as e:
+        print(f"  ! EIA grid: {type(e).__name__}: {e}"[:300])
+        return 0
+    try:
+        for code, by in demand(fetch_all(fetch, key, "region-data", [("respondent", regions), ("type", ["DF"])],
+                                         (now - timedelta(days=2)).strftime("%Y-%m-%dT%H"))).items():
+            for t, v in by.items():
+                reg.setdefault(code, {}).setdefault(t, {}).update(v)
+    except Exception as e:
+        print(f"  ! EIA grid, regional forecasts: {type(e).__name__}: {e}"[:300])
+    dem.update({k: v for k, v in reg.items() if k != "US48"})
+    try:
         mx = mix(fetch_all(fetch, key, "fuel-type-data", [("respondent", ["US48"])], (now - timedelta(days=3)).strftime("%Y-%m-%dT%H")))
     except Exception as e:
-        print(f"  ! EIA grid: {type(e).__name__}: {e}"[:200])
-        return 0
+        print(f"  ! EIA grid, generation mix: {type(e).__name__}: {e}"[:300])
+        mx = {}
     try:
         last_year = demand(fetch_all(fetch, key, "region-data", [("respondent", ["US48"]), ("type", ["D"])],
                                      (ly - timedelta(days=DAYS)).strftime("%Y-%m-%dT%H"), ly.strftime("%Y-%m-%dT%H"), pages=1)).get("US48") or {}
