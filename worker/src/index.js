@@ -93,6 +93,7 @@ export default {
       if (url.pathname === "/sync/live" && req.method === "POST") return await syncLive(req, env);
       if (url.pathname === "/subs" && req.method === "GET") return await subsList(req, env);
       if (url.pathname === "/subs/remove" && req.method === "POST") return await subsRemove(req, env);
+      if (url.pathname.startsWith("/eia/") && req.method === "GET") return await eiaRelay(req, env, url);
       if (url.pathname === "/" || url.pathname === "/api/ping") return cors(json({ ok: true, service: "econnews-bot", version: 3 }, 200, { "Cache-Control": "no-store" }));
       return new Response("not found", { status: 404 });
     } catch (e) {
@@ -151,6 +152,16 @@ export async function watchBot(env, now = Date.now()) {
 
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
+const EIA_RTO = /^\/eia\/(region-data|fuel-type-data)\/data\/?$/;
+async function eiaRelay(req, env, url) {
+  if (!(await authorized(req, env))) return json({ ok: false, error: "forbidden" }, 403);
+  const m = EIA_RTO.exec(url.pathname);
+  if (!m) return json({ ok: false, error: "not found" }, 404);
+  const r = await fetch("https://api.eia.gov/v2/electricity/rto/" + m[1] + "/data/" + url.search,
+    { headers: { Accept: "application/json", "User-Agent": "econnews-bot/1.0" }, signal: deadline(45000) });
+  return new Response(await r.text(), { status: r.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+}
+
 async function authorized(req, env) {
   const h = req.headers.get("Authorization") || "";
   return safeEqual(h, "Bearer " + await syncKey(env));

@@ -390,6 +390,38 @@ class GridTest(unittest.TestCase):
         self.assertNotIn("SUN", mix)
         self.assertEqual(grid.fuel_of("Solar with integrated battery storage"), "SUN")
 
+    def test_refused_requests_go_through_the_bot_server(self):
+        from unittest import mock
+        sent = []
+
+        class Resp:
+            def __init__(self, body): self.body = body
+            def read(self): return self.body
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        def urlopen(req, timeout=None):
+            sent.append((req.full_url, req.headers.get("Authorization")))
+            return Resp(json.dumps(self.payload([{"period": "2026-12-18T22", "value": "1"}])).encode())
+
+        def refused(url, timeout=60, tries=2):
+            raise RuntimeError("HTTP 403: <HTML><HEAD><TITLE>Access Denied</TITLE>")
+
+        url = grid.EIA + "region-data/data/?api_key=k&start=2026-12-10T00"
+        env = {"WORKER_URL": "https://w.example/", "TELEGRAM_BOT_TOKEN": "1:T"}
+        with mock.patch.dict(os.environ, env), mock.patch.object(grid, "_get", refused), mock.patch.object(grid.urllib.request, "urlopen", urlopen), \
+                mock.patch.object(grid, "_relay_since", 0.0):
+            self.assertEqual(grid.fetch(url)["response"]["data"][0]["value"], "1")
+            grid.fetch(url)
+        self.assertEqual(len(sent), 2, "after a refusal the next request goes straight to the bot server")
+        self.assertEqual(sent[0][0], "https://w.example/eia/region-data/data/?api_key=k&start=2026-12-10T00")
+        import hashlib
+        self.assertEqual(sent[0][1], "Bearer " + hashlib.sha256(b"econnews-sync:1:T").hexdigest())
+        with mock.patch.dict(os.environ, {"WORKER_URL": "", "TELEGRAM_BOT_TOKEN": ""}), mock.patch.object(grid, "_get", refused), \
+                mock.patch.object(grid, "CONFIG", tmpfile("none.json")), mock.patch.object(grid, "_relay_since", 0.0):
+            with self.assertRaises(RuntimeError):
+                grid.fetch(url)
+
     def test_needs_key(self):
         os.environ.pop("EIA_API_KEY", None)
         self.assertEqual(grid.build(NOW, path=tmpfile("g.json"), fetch=lambda u: {}), 0)
