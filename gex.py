@@ -55,9 +55,19 @@ def trading_day(d):
     return d.weekday() < 5 and d not in nyse_holidays(d.year)
 
 
+def early_close(d):
+    d = date.fromisoformat(d) if isinstance(d, str) else d
+    thanks = max(x for x in nyse_holidays(d.year) if x.month == 11)
+    return trading_day(d) and (d == thanks + timedelta(days=1) or (d.month, d.day) in ((7, 3), (12, 24)) and d.weekday() < 4)
+
+
+def close_hour(d):
+    return 13 if early_close(d) else 16
+
+
 def in_session(now):
     et = now.astimezone(NY)
-    return trading_day(et.date()) and 9 * 60 + 30 <= et.hour * 60 + et.minute <= 16 * 60 + 30
+    return trading_day(et.date()) and 9 * 60 + 30 <= et.hour * 60 + et.minute <= close_hour(et.date()) * 60 + 30
 
 
 def expiry_utc(exp, root=""):
@@ -66,7 +76,7 @@ def expiry_utc(exp, root=""):
         d -= timedelta(days=1)
         while not trading_day(d):
             d -= timedelta(days=1)
-    return datetime(d.year, d.month, d.day, 16, tzinfo=NY).astimezone(timezone.utc)
+    return datetime(d.year, d.month, d.day, close_hour(d), tzinfo=NY).astimezone(timezone.utc)
 
 
 def npdf(x):

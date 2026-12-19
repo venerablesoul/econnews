@@ -45,7 +45,7 @@ MAKERS = {
 MAKER_OF = {t: m for m, ts in MAKERS.items() for t in ts}
 
 
-def _get(url, timeout=25, tries=3):
+def _get(url, timeout=20, tries=2):
     for i in range(tries):
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
         try:
@@ -122,6 +122,9 @@ def build(now=None, path=OUT, fetch=_get, max_age_h=0.95, pause=1.0):
 
     got = {}
     for i, f in enumerate(AIRFIELDS):
+        if i >= 3 and all(isinstance(v, Exception) for v in got.values()):
+            got[f[0]] = RuntimeError("skipped: adsb.lol is not answering")
+            continue
         if i and pause and fetch is _get:
             time.sleep(pause)
         k, v = one(f)

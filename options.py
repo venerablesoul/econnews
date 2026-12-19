@@ -136,7 +136,8 @@ def summarize(payload, today, n_chain=4, width=0.15, max_rows=30, now=None):
 
 
 def us_market_open(now):
-    return now.weekday() < 5 and 13 <= now.hour < 21
+    import gex
+    return gex.in_session(now)
 
 
 def fetch_cboe(sym):

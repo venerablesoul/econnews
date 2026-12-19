@@ -459,11 +459,16 @@ var ETF = window.Intl ? new Intl.DateTimeFormat('en-US', {timeZone: 'America/New
 var HOL = {};
 function holidays(y){ if (!HOL[y]) { HOL[y] = {}; ((window.MON && MON.nyseHolidays) ? MON.nyseHolidays(y) : []).forEach(function(h){ HOL[y][h[0]] = 1 }) } return HOL[y] }
 function tradingDay(d){ if (!d) return false; var w = new Date(d + 'T12:00:00Z').getUTCDay(); return w > 0 && w < 6 && !holidays(+d.slice(0, 4))[d] }
+function earlyClose(d){
+  if (!tradingDay(d)) return false;
+  var md = d.slice(5), w = new Date(d + 'T12:00:00Z').getUTCDay(), th = Object.keys(holidays(+d.slice(0, 4))).filter(function(x){ return x.slice(5, 7) === '11' })[0];
+  return (th && new Date(Date.parse(th + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10) === d) || ((md === '07-03' || md === '12-24') && w >= 1 && w <= 4);
+}
 function etMin(iso){ if (!ETF) return 600; var p = ETF.formatToParts(new Date(iso)), h = 0, m = 0; p.forEach(function(x){ if (x.type === 'hour') h = +x.value; if (x.type === 'minute') m = +x.value }); return h * 60 + m }
 function cleanHist(h, kind){
   var intra = (h.intra || []).filter(function(x){ return x && x.t && x.k && x.g }), days = (h.days || []).filter(function(x){ return x && x.d });
   if (kind !== 'crypto') {
-    intra = intra.filter(function(x){ var m = etMin(x.t); return tradingDay(x.day) && m >= 570 && m <= 990 });
+    intra = intra.filter(function(x){ var m = etMin(x.t); return tradingDay(x.day) && m >= 570 && m <= (earlyClose(x.day) ? 810 : 990) });
     days = days.filter(function(x){ return tradingDay(x.d) });
   }
   return {intra: intra, days: days};

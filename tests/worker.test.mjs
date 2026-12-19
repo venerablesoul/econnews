@@ -1550,6 +1550,24 @@ await test("league: weeks run Monday to the Friday close in New York", async () 
   assert.equal(usOpen(at("2026-12-16T20:59:00Z")), true);
   assert.equal(usOpen(at("2026-12-16T21:00:00Z")), false);
   assert.equal(usOpen(at("2026-12-19T15:00:00Z")), false, "Saturday");
+  assert.equal(usOpen(at("2026-12-25T16:00:00Z")), false, "Christmas");
+  assert.equal(usOpen(at("2027-01-01T16:00:00Z")), false, "New Year's Day");
+  assert.equal(usOpen(at("2026-11-26T16:00:00Z")), false, "Thanksgiving");
+  assert.equal(usOpen(at("2026-12-24T17:59:00Z")), true, "Christmas Eve before 13:00 ET");
+  assert.equal(usOpen(at("2026-12-24T18:00:00Z")), false, "Christmas Eve closes at 13:00 ET");
+  assert.equal(usOpen(at("2026-11-27T18:30:00Z")), false, "the day after Thanksgiving closes at 13:00 ET");
+  assert.equal(usOpen(at("2027-12-24T16:00:00Z")), false, "Christmas observed on Friday 24 December 2027");
+  assert.equal(usOpen(at("2028-07-03T16:00:00Z")), true, "3 July 2028 morning");
+  assert.equal(usOpen(at("2028-07-03T17:00:00Z")), false, "3 July 2028 closes at 13:00 ET");
+  const { nyseHolidays, usSession } = await import("../worker/src/league.js");
+  const official = {
+    2026: ["2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25"],
+    2027: ["2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"],
+    2028: ["2028-01-17", "2028-02-21", "2028-04-14", "2028-05-29", "2028-06-19", "2028-07-04", "2028-09-04", "2028-11-23", "2028-12-25"]};
+  for (const [y, want] of Object.entries(official)) assert.deepEqual([...nyseHolidays(+y)].sort(), want, "NYSE holidays " + y);
+  const early = [];
+  for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2029, 0, 1); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), s = usSession(d); if (s && s.close < 960) early.push(d); }
+  assert.deepEqual(early, ["2026-11-27", "2026-12-24", "2027-11-26", "2028-07-03", "2028-11-24"], "NYSE early closes");
   assert.equal(cleanNick("  Анна  Б "), "Анна Б");
   assert.equal(cleanNick("<b>x</b>"), null);
   assert.equal(cleanNick("a"), null);

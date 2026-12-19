@@ -25,9 +25,39 @@ export function weekOf(now = Date.now()) {
 
 export const prevWeek = (w) => span(shift(w, -7));
 
+const day = (y, m, d) => new Date(Date.UTC(y, m - 1, d));
+const iso = (dt) => dt.toISOString().slice(0, 10);
+const nth = (y, m, wd, n) => { const d = day(y, m, 1); d.setUTCDate(1 + ((wd - d.getUTCDay() + 7) % 7) + 7 * (n - 1)); return d; };
+const lastWd = (y, m, wd) => { const d = day(y, m + 1, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() - wd + 7) % 7)); return d; };
+const observed = (y, m, d) => { const x = day(y, m, d), w = x.getUTCDay(); if (w === 6) x.setUTCDate(d - 1); if (w === 0) x.setUTCDate(d + 1); return x; };
+
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, g = Math.floor((8 * b + 13) / 25);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const n = h + l - 7 * m + 114;
+  return day(y, Math.floor(n / 31), (n % 31) + 1);
+}
+
+const HOLS = {};
+export function nyseHolidays(y) {
+  if (HOLS[y]) return HOLS[y];
+  const gf = easter(y); gf.setUTCDate(gf.getUTCDate() - 2);
+  const list = [nth(y, 1, 1, 3), nth(y, 2, 1, 3), gf, lastWd(y, 5, 1), observed(y, 6, 19), observed(y, 7, 4), nth(y, 9, 1, 1), nth(y, 11, 4, 4), observed(y, 12, 25)];
+  if (day(y, 1, 1).getUTCDay() !== 6) list.push(observed(y, 1, 1));
+  return (HOLS[y] = new Set(list.map(iso)));
+}
+
+export function usSession(date) {
+  const y = +date.slice(0, 4), w = day(y, +date.slice(5, 7), +date.slice(8, 10)).getUTCDay();
+  if (w === 0 || w === 6 || nyseHolidays(y).has(date)) return null;
+  const thanks = nth(y, 11, 4, 4); thanks.setUTCDate(thanks.getUTCDate() + 1);
+  const early = date === iso(thanks) || ((date.slice(5) === "07-03" || date.slice(5) === "12-24") && w >= 1 && w <= 4);
+  return { open: 9 * 60 + 30, close: early ? 13 * 60 : 16 * 60 };
+}
+
 export function usOpen(now = Date.now()) {
-  const { wd, min } = etParts(now);
-  return wd <= 4 && min >= 9 * 60 + 30 && min < 16 * 60;
+  const { date, min } = etParts(now), s = usSession(date);
+  return !!s && min >= s.open && min < s.close;
 }
 
 export function cleanNick(raw) {

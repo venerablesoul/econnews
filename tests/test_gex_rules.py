@@ -2,7 +2,7 @@ import os
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -39,6 +39,20 @@ class Calendar(unittest.TestCase):
         self.assertFalse(gex.in_session(datetime(2026, 12, 18, 21, 31, tzinfo=UTC)))
         self.assertFalse(gex.in_session(datetime(2026, 11, 26, 18, tzinfo=UTC)), "Thanksgiving")
         self.assertTrue(gex.in_session(datetime(2026, 7, 16, 13, 30, tzinfo=UTC)), "summer time: 9:30 in New York")
+
+    def test_early_closes(self):
+        days = [d for y in (2026, 2027, 2028) for d in (date(y, 1, 1) + timedelta(days=i) for i in range(366)) if d.year == y and gex.early_close(d)]
+        self.assertEqual(days, [date(2026, 11, 27), date(2026, 12, 24), date(2027, 11, 26), date(2028, 7, 3), date(2028, 11, 24)])
+        self.assertTrue(gex.in_session(datetime(2026, 12, 24, 18, 30, tzinfo=UTC)))
+        self.assertFalse(gex.in_session(datetime(2026, 12, 24, 18, 31, tzinfo=UTC)), "half an hour after the 13:00 close")
+        self.assertEqual(gex.expiry_utc("2026-12-24"), datetime(2026, 12, 24, 18, tzinfo=UTC))
+        self.assertEqual(gex.expiry_utc("2026-11-27"), datetime(2026, 11, 27, 18, tzinfo=UTC))
+
+    def test_options_refresh_follows_the_exchange_calendar(self):
+        self.assertTrue(options.us_market_open(datetime(2026, 12, 18, 15, tzinfo=UTC)))
+        self.assertFalse(options.us_market_open(datetime(2026, 12, 25, 15, tzinfo=UTC)), "Christmas")
+        self.assertFalse(options.us_market_open(datetime(2026, 12, 24, 19, tzinfo=UTC)), "after the early close")
+        self.assertFalse(options.us_market_open(datetime(2026, 12, 18, 13, 30, tzinfo=UTC)), "before the open")
 
     def test_expiry_times(self):
         self.assertEqual(gex.expiry_utc("2026-12-18", "SPXW"), datetime(2026, 12, 18, 21, tzinfo=UTC))

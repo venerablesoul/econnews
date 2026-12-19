@@ -1552,7 +1552,7 @@ function renderGc0(){
 function drawGc(box, d){
   clear(box);
   var curves = d.curves || {}, codes = ['US', 'DE', 'UK', 'JP', 'RU', 'CA', 'AU', 'CH'].filter(function(c){ return curves[c] });
-  $('gc-title').textContent = TX('gc_title'); $('gc-sub').textContent = d.updated ? TX('updated_at', T.hm(d.updated)) : '';
+  $('gc-title').textContent = TX('gc_title'); $('gc-sub').textContent = d.updated ? TX('updated_at', stamp(d.updated)) : '';
   var chips = el('div', 'gc-c');
   codes.forEach(function(c){
     var b = el('button', 'chip' + (gc.sel.indexOf(c) >= 0 ? ' on' : ''), curves[c].flag + ' ' + locName(curves[c]));
@@ -1701,7 +1701,7 @@ function drawEcst(box){
     if (ana.tab !== 'ECST') return;
     clear(box);
     var rows = d.rows || [], years = d.years || [], y = new Date().getUTCFullYear(), iy = years.indexOf(y);
-    $('ana-sub').textContent = TX('updated_at', T.hm(d.updated));
+    $('ana-sub').textContent = TX('updated_at', stamp(d.updated));
     var nm = function(r){ return I.ru ? r.ru : I.country(r.c, r.en) };
     var q = ana.country, code = ECST_ALIAS[q] || q;
     var one = q && rows.find(function(r){ return r.c === code || r.en.toUpperCase() === q || r.ru.toUpperCase() === q || (I.xl && nm(r) === q) || r.en.toUpperCase().indexOf(q) === 0 || r.ru.toUpperCase().indexOf(q) === 0 });
@@ -1847,7 +1847,7 @@ function drawOpt(box){
   page('options.json', 600).then(function(d){
     if (ana.tab !== 'OPT') return;
     clear(box);
-    $('ana-sub').textContent = d.updated ? TX('updated_at', T.hm(d.updated)) : '';
+    $('ana-sub').textContent = d.updated ? TX('updated_at', stamp(d.updated)) : '';
     var tb = table(cols(TX('opt_cols'), [1]));
     (d.rows || []).forEach(function(r){
       var tr = el('tr', 'row'); tr.dataset.s = r.s;
@@ -1871,7 +1871,7 @@ function drawIpo(box){
   }, function(e){ return page('ipo.json', 900).catch(function(){ throw e }) }).then(function(d){
     if (ana.tab !== 'IPO') return;
     clear(box);
-    $('ana-sub').textContent = d.updated ? TX('updated_at', T.hm(d.updated)) : '';
+    $('ana-sub').textContent = d.updated ? TX('updated_at', stamp(d.updated)) : '';
     var list = d.ipo || [];
     if (!list.length) { box.appendChild(el('div', 'empty', TX('ipo_none'))); return }
     if (!list.some(function(x){ return x.status === 'expected' })) box.appendChild(el('div', 'note', TX('ipo_none')));

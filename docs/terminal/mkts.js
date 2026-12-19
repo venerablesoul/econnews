@@ -17,7 +17,7 @@ function loadUS(){
   return Promise.all([F.page('universe/us.json', 240), F.page('universe/us_spark.json', 3600).catch(function(){ return {d: {}} })]).then(function(a){
     var sp = a[1].d || {};
     var rows = rowsOf(a[0]).map(function(r){ var c = (sp[r.s] || []).slice(); if (c.length && Math.abs(c[c.length - 1] / r.px - 1) > 1e-6) c.push(r.px); r.cl = c; r.kind = 'us'; return r });
-    DATA.us = {rows: rows, updated: a[0].updated, src: 'Nasdaq', at: Date.now(), raw: a[0], raw2: a[1]};
+    DATA.us = {rows: rows, updated: a[0].updated, src: a[0].source || 'Nasdaq', at: Date.now(), raw: a[0], raw2: a[1]};
     return DATA.us;
   });
 }
@@ -104,7 +104,7 @@ function base(d){
   if (ST.tab === 'AS') return d.rows.filter(function(r){ return !r.eu });
   return d.rows;
 }
-function subLine(d){ $('all-sub').textContent = (d.updated ? TX('updated_at', T.hm(d.updated)) + ' · ' : '') + d.src }
+function subLine(d){ $('all-sub').textContent = (d.updated ? TX('updated_at', (F.stamp || T.hm)(d.updated)) + ' · ' : '') + d.src }
 function draw(box, d){
   var all = base(d), crypto = ST.tab === 'CR', us = ST.tab === 'US', tab = ST.tab, seq = ST.seq;
   subLine(d);

@@ -142,8 +142,45 @@ def parse_nasdaq(payloads):
     return out
 
 
-def build_us(now, path, fetch=_get, max_age_h=0.25):
-    if _fresh(path, now, max_age_h):
+US_COLS = ["s", "n", "px", "ch", "mc", "v", "sec", "ind", "x", "co"]
+
+
+def last_close(now):
+    import gex
+    d = now.astimezone(gex.NY).date()
+    while True:
+        if gex.trading_day(d):
+            c = datetime(d.year, d.month, d.day, gex.close_hour(d), tzinfo=gex.NY)
+            if c <= now:
+                return c
+        d -= timedelta(days=1)
+
+
+def reprice_us(old, now, fetch=_get):
+    import gex
+    rows = old.get("rows") or []
+    if not rows or not (gex.in_session(now) or old.get("updated", "") < (last_close(now) + timedelta(minutes=20)).isoformat()):
+        return None
+    got = spark5([r[0].replace(".", "-") for r in rows], fetch)
+    out = []
+    for r in rows:
+        g = got.get(r[0].replace(".", "-"))
+        if not g or not g.get("px"):
+            continue
+        px = g["px"]
+        ch = round((px / g["prev"] - 1) * 100, 2) if g.get("prev") else None
+        mc = round(r[4] * px / r[2]) if r[4] and r[2] else r[4]
+        out.append([r[0], r[1], round(px, 4), ch, mc, None] + list(r[6:]))
+    if len(out) < len(rows) * 0.8:
+        print(f"  ! all US stocks from Yahoo: only {len(out)} of {len(rows)}")
+        return None
+    out.sort(key=lambda r: -(r[4] or 0))
+    return out
+
+
+def build_us(now, path, fetch=_get, max_age_h=0.25, retry_h=1.0):
+    old = _load(path)
+    if _fresh(path, now, max_age_h) or old.get("tried", "") > (now - timedelta(hours=retry_h)).isoformat():
         return 0
     payloads = {}
     for x in ("nasdaq", "nyse", "amex"):
@@ -152,11 +189,17 @@ def build_us(now, path, fetch=_get, max_age_h=0.25):
         except Exception as e:
             print(f"  ! all US stocks ({x}): {type(e).__name__}: {e}"[:200])
     rows = parse_nasdaq(payloads)
-    if len(rows) < 1000:
+    if len(rows) >= 1000:
+        _dump(path, {"updated": now.isoformat(), "source": "Nasdaq", "cols": US_COLS, "rows": rows})
+        return len(rows)
+    if not old.get("rows"):
         return 0
-    _dump(path, {"updated": now.isoformat(), "source": "Nasdaq", "cols": ["s", "n", "px", "ch", "mc", "v", "sec", "ind", "x", "co"],
-                 "rows": rows})
-    return len(rows)
+    rows = reprice_us(old, now, fetch)
+    if rows:
+        _dump(path, {**old, "updated": now.isoformat(), "source": "Nasdaq · Yahoo Finance", "cols": US_COLS, "rows": rows, "tried": now.isoformat()})
+        return len(rows)
+    _dump(path, {**old, "tried": now.isoformat()})
+    return 0
 
 
 def _day(t, off):
